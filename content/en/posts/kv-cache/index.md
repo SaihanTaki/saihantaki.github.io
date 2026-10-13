@@ -13,6 +13,14 @@ In [the prefill and decode post](/posts/prefil-and-decode/), the KV cache is the
 
 The short version: generation is a loop, and a causal mask means a token's key and value vectors depend only on the tokens up to and including that one. Later tokens can never change them. So the model computes each key and value once, stores them, and reads them back on every later step. The size formula and the memory cost of long context both follow from that.
 
+## How an LLM is built
+
+An LLM is a stack of **transformer layers** repeated many times, from a few dozen to over a hundred depending on the model. Each layer has two halves: a **self-attention** block and a **feed-forward** block. The feed-forward block processes each token on its own, so it cannot move information between tokens. Self-attention is the only place one token's representation is mixed with its neighbors'.
+
+Self-attention, in turn, is built from three learned vectors per token, called **query (Q)**, **key (K)**, and **value (V)**. The rest of this post unpacks what those three vectors are, how attention uses them, and why caching K and V matters in practice.
+
+> **LLM → Transformer layer → Self-attention → Q, K, V.**
+
 ## Generation is a loop
 
 A language model produces text one token at a time. Each step takes the whole sequence so far, predicts the next token, appends it, and runs again. The model's own output becomes part of its next input. This is called autoregressive generation.
@@ -55,11 +63,133 @@ A language model produces text one token at a time. Each step takes the whole se
 </svg>
 {{< /simulation >}}
 
-Compare step 1 with step 2. The input at step 2 is the input from step 1 plus one new token, and step 3 does the same again. If the model reprocessed the full sequence from scratch each time, generating n tokens would cost 1 + 2 + … + n token forward passes, which grows as n². Almost all of that work is repeated. The KV cache removes the repetition, and to see how, we need to look inside a layer.
+Compare step 1 with step 2. The input at step 2 is the input from step 1 plus one new token, and step 3 does the same again. If the model reprocessed the full sequence from scratch each time, generating \(n\) tokens would cost \(1 + 2 + \dots + n\) token forward passes, which grows as \(n^2\). The KV cache removes the repetition. To see how, we have to look inside a layer.
 
-## Self-attention in one sentence
+## A YouTube-search analogy for Q, K, V
 
-Attention is the only operation in a transformer layer where one token reads another (the feed-forward part handles each token on its own). Each token looks at the earlier tokens, decides how much weight to give each one, and takes a weighted mix of them as its new representation.
+To do that lookup, every token is described by three vectors: query (Q), key (K), and value (V). The analogy that makes them click for me is YouTube search.
+
+- Your typed query is the query (Q): it says what you are looking for.
+- Every video has a title, and the title's whole job is to be matched against queries. That title is the key (K): it advertises what the video is about.
+- If a title matches well, you actually watch the video and read its description or transcript. That content is the value (V): what gets handed over once the match is decided.
+- The match score (\(Q \cdot K\)) decides how much of each video's content to blend into the answer. That is what attention does, in vector form.
+
+In a transformer, every token plays all three roles: it has a Q (what it wants to know), a K (how it advertises itself to other tokens), and a V (what it contributes if another token picks it). The model learns the projection matrices \(W_Q\), \(W_K\), and \(W_V\) during training, so "good Q" and "good K" mean whatever ends up useful for predicting the next token.
+
+{{< simulation title="YouTube search as an analogy for Q, K, V" height="320px" >}}
+<svg viewBox="0 0 760 308" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; font-family: ui-sans-serif, system-ui, sans-serif;">
+<defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1d4ed8"/></marker></defs>
+<rect width="760" height="308" rx="10" fill="#f8fafc"/>
+<text x="22" y="22" font-size="12" font-weight="700" fill="#475569" text-anchor="start">query (q)</text>
+<text x="170" y="22" font-size="12" font-weight="700" fill="#475569" text-anchor="start">titles (k) and previews (v) of four videos</text>
+<text x="650" y="22" font-size="12" font-weight="700" fill="#475569" text-anchor="start">score</text>
+
+<!-- Search bar -->
+<rect x="20" y="36" width="280" height="42" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<foreignObject x="34" y="46" width="260" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#1e3a8a; line-height:1.2; text-align:left;">\(q\) = how to fix a bike chain</div></foreignObject>
+
+<!-- Video card 1: title k1 + preview v1 -->
+<rect x="320" y="40" width="220" height="28" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<foreignObject x="332" y="43" width="208" height="22"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:700; color:#4c1d95; line-height:1.2; text-align:left;">\(k_1\) = “How to fix a flat tire”</div></foreignObject>
+<rect x="320" y="74" width="220" height="22" rx="6" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+<foreignObject x="332" y="76" width="208" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:500; color:#9a3412; line-height:1.2; text-align:left;">\(v_1\) = tire patching steps…</div></foreignObject>
+<text x="650" y="68" font-size="13" font-weight="700" fill="#1f2937" text-anchor="start">0.05</text>
+
+<!-- Video card 2 -->
+<rect x="320" y="108" width="220" height="28" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<foreignObject x="332" y="111" width="208" height="22"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:700; color:#4c1d95; line-height:1.2; text-align:left;">\(k_2\) = “Road bike maintenance”</div></foreignObject>
+<rect x="320" y="142" width="220" height="22" rx="6" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+<foreignObject x="332" y="144" width="208" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:500; color:#9a3412; line-height:1.2; text-align:left;">\(v_2\) = cassette and brake tips…</div></foreignObject>
+<text x="650" y="136" font-size="13" font-weight="700" fill="#1f2937" text-anchor="start">0.18</text>
+
+<!-- Video card 3 (best match) -->
+<rect x="320" y="176" width="220" height="28" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.5"/>
+<foreignObject x="332" y="179" width="208" height="22"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:700; color:#4c1d95; line-height:1.2; text-align:left;">\(k_3\) = “How to fix a bike chain”</div></foreignObject>
+<rect x="320" y="210" width="220" height="22" rx="6" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+<foreignObject x="332" y="212" width="208" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:500; color:#9a3412; line-height:1.2; text-align:left;">\(v_3\) = broken-link repair walkthrough</div></foreignObject>
+<text x="650" y="204" font-size="13" font-weight="700" fill="#1d4ed8" text-anchor="start">0.62</text>
+
+<!-- Video card 4 -->
+<rect x="320" y="244" width="220" height="28" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<foreignObject x="332" y="247" width="208" height="22"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:700; color:#4c1d95; line-height:1.2; text-align:left;">\(k_4\) = “Mountain bike gear review”</div></foreignObject>
+<rect x="320" y="278" width="220" height="22" rx="6" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+<foreignObject x="332" y="280" width="208" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:500; color:#9a3412; line-height:1.2; text-align:left;">\(v_4\) = drivetrain shootout…</div></foreignObject>
+<text x="650" y="272" font-size="13" font-weight="700" fill="#1f2937" text-anchor="start">0.15</text>
+
+<!-- Arrows from search bar to each video card -->
+<path d="M 300 60 Q 312 60 318 56" fill="none" stroke="#1d4ed8" stroke-width="1.2" marker-end="url(#a6)"/>
+<path d="M 300 64 Q 308 100 318 122" fill="none" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a6)"/>
+<path d="M 300 68 Q 306 145 318 190" fill="none" stroke="#1d4ed8" stroke-width="4.0" marker-end="url(#a6)"/>
+<path d="M 300 72 Q 308 200 318 258" fill="none" stroke="#1d4ed8" stroke-width="1.4" marker-end="url(#a6)"/>
+</svg>
+{{< /simulation >}}
+
+The blue search bar on the left is the query \(q\). Each video has a purple title bar (its key, \(k_i\)) and an orange body preview (its value, \(v_i\)). The thickest blue arrow points to the video whose title matches \(q\) best; that video's content is the one that gets blended in. Same shape as attention: a query, a set of keys, scores, and a weighted mix of values.
+
+{{< simulation title="Attention on a sentence: the last word looks back at every earlier word" height="340px" >}}
+<svg viewBox="0 0 760 326" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; font-family: ui-sans-serif, system-ui, sans-serif;">
+<defs><marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1d4ed8"/></marker></defs>
+<rect width="760" height="326" rx="10" fill="#f8fafc"/>
+
+<text x="380" y="22" font-size="12" font-weight="700" fill="#475569" text-anchor="middle">token whose query is doing the looking</text>
+<foreignObject x="350" y="32" width="60" height="22"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#1d4ed8; line-height:1.2; text-align:center;">\(q_5\)</div></foreignObject>
+
+<!-- Curved arrows from q5 (top of "mat" box) up over the row and down to top of each earlier word.
+     All paths travel entirely above y=160 (the boxes are at y=140-190). Apex heights increase
+     for longer spans so the four arcs don't overlap. Stroke-width = attention weight. -->
+<path d="M 588 140 Q 348 60 108 140" fill="none" stroke="#1d4ed8" stroke-width="1.2" marker-end="url(#a7)"/>
+<path d="M 588 140 Q 408 78 228 140" fill="none" stroke="#1d4ed8" stroke-width="1.4" marker-end="url(#a7)"/>
+<path d="M 588 140 Q 468 100 348 140" fill="none" stroke="#1d4ed8" stroke-width="3.4" marker-end="url(#a7)"/>
+<path d="M 588 140 Q 528 118 468 140" fill="none" stroke="#1d4ed8" stroke-width="2.0" marker-end="url(#a7)"/>
+
+<!-- Earlier words (input blue) -->
+<rect x="60" y="140" width="96" height="50" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<foreignObject x="70" y="151" width="76" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:14px; font-weight:700; color:#1f2937; line-height:1.2; text-align:center;">The</div></foreignObject>
+<foreignObject x="70" y="171" width="76" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:400; color:#64748b; line-height:1.2; text-align:center;">\(k_1\)</div></foreignObject>
+
+<rect x="180" y="140" width="96" height="50" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<foreignObject x="190" y="151" width="76" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:14px; font-weight:700; color:#1f2937; line-height:1.2; text-align:center;">cat</div></foreignObject>
+<foreignObject x="190" y="171" width="76" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:400; color:#64748b; line-height:1.2; text-align:center;">\(k_2\)</div></foreignObject>
+
+<rect x="300" y="140" width="96" height="50" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<foreignObject x="310" y="151" width="76" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:14px; font-weight:700; color:#1f2937; line-height:1.2; text-align:center;">sat</div></foreignObject>
+<foreignObject x="310" y="171" width="76" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:400; color:#64748b; line-height:1.2; text-align:center;">\(k_3\)</div></foreignObject>
+
+<rect x="420" y="140" width="96" height="50" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<foreignObject x="430" y="151" width="76" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:14px; font-weight:700; color:#1f2937; line-height:1.2; text-align:center;">on</div></foreignObject>
+<foreignObject x="430" y="171" width="76" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:400; color:#64748b; line-height:1.2; text-align:center;">\(k_4\)</div></foreignObject>
+
+<!-- Last word (predicted/purple, doing the looking) -->
+<rect x="540" y="140" width="96" height="50" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="2.5"/>
+<foreignObject x="550" y="151" width="76" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:14px; font-weight:700; color:#1f2937; line-height:1.2; text-align:center;">mat</div></foreignObject>
+<foreignObject x="550" y="171" width="76" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:400; color:#64748b; line-height:1.2; text-align:center;">\(q_5\)</div></foreignObject>
+
+<!-- Weight bars below each earlier word (K = purple) -->
+<foreignObject x="60" y="208" width="160" height="16"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:400; color:#64748b; line-height:1.2; text-align:left;">attention weight on \(k_1\)</div></foreignObject>
+<rect x="60"  y="228" width="120" height="14" rx="4" fill="#e2e8f0"/>
+<rect x="60"  y="228" width="6"  height="14" rx="4" fill="#7c3aed"/>
+<text x="190" y="240" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">0.05</text>
+
+<foreignObject x="180" y="208" width="120" height="16"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:400; color:#64748b; line-height:1.2; text-align:left;">on \(k_2\)</div></foreignObject>
+<rect x="180" y="228" width="120" height="14" rx="4" fill="#e2e8f0"/>
+<rect x="180" y="228" width="12" height="14" rx="4" fill="#7c3aed"/>
+<text x="310" y="240" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">0.10</text>
+
+<foreignObject x="300" y="208" width="120" height="16"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:400; color:#64748b; line-height:1.2; text-align:left;">on \(k_3\)</div></foreignObject>
+<rect x="300" y="228" width="120" height="14" rx="4" fill="#e2e8f0"/>
+<rect x="300" y="228" width="72" height="14" rx="4" fill="#7c3aed"/>
+<text x="430" y="240" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">0.60</text>
+
+<foreignObject x="420" y="208" width="120" height="16"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:11px; font-weight:400; color:#64748b; line-height:1.2; text-align:left;">on \(k_4\)</div></foreignObject>
+<rect x="420" y="228" width="120" height="14" rx="4" fill="#e2e8f0"/>
+<rect x="420" y="228" width="30" height="14" rx="4" fill="#7c3aed"/>
+<text x="550" y="240" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">0.25</text>
+
+<foreignObject x="160" y="276" width="440" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:400; color:#64748b; line-height:1.2; text-align:center;">\(q_5\) (the rightmost word) attends to the four earlier words. Thicker arrow = more weight. The weights sum to 1. Q is blue, K is purple.</div></foreignObject>
+</svg>
+{{< /simulation >}}
+
+"mat" looks back at every earlier word, scoring each one and weighting them so the sum is 1. The thicker the blue arrow, the more \(q_5\) borrows from that word. Next is the same idea in algebra.
 
 ## Three projections per token
 
@@ -67,24 +197,29 @@ To do that lookup, each token's hidden state is multiplied by three learned matr
 
 {{< simulation title="Three learned projections per token: query, key, value" height="205px" >}}
 <svg viewBox="0 0 760 190" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; font-family: ui-sans-serif, system-ui, sans-serif;">
-<defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+<defs>
+<marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker>
+<marker id="aq" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1d4ed8"/></marker>
+<marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/></marker>
+<marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#c2410c"/></marker>
+</defs>
 <rect width="760" height="190" rx="10" fill="#f8fafc"/>
-<rect x="20" y="70" width="110" height="50" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/><text x="75.0" y="99.9" font-size="14" font-weight="700" fill="#1f2937" text-anchor="middle">xᵢ</text>
+<rect x="20" y="70" width="110" height="50" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/><foreignObject x="40" y="80" width="70" height="32"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:14px; font-weight:700; color:#1f2937; line-height:1; text-align:center;">\(x_i\)</div></foreignObject>
 <text x="75" y="138" font-size="11" font-weight="400" fill="#64748b" text-anchor="middle">hidden state of token i</text>
 <line x1="130" y1="95" x2="188" y2="38" stroke="#475569" stroke-width="1.5" marker-end="url(#a3)"/>
-<rect x="190" y="20" width="90" height="36" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="235.0" y="42.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">W_Q</text>
-<line x1="280" y1="38" x2="348" y2="38" stroke="#b91c1c" stroke-width="2" marker-end="url(#a3)"/>
-<rect x="350" y="20" width="130" height="36" rx="6" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/><text x="415.0" y="42.5" font-size="13" font-weight="700" fill="#7f1d1d" text-anchor="middle">qᵢ  query</text>
+<rect x="190" y="20" width="90" height="36" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><foreignObject x="195" y="27" width="80" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:600; color:#1f2937; line-height:1.2; text-align:center;">\(W_q\)</div></foreignObject>
+<line x1="280" y1="38" x2="348" y2="38" stroke="#1d4ed8" stroke-width="2" marker-end="url(#aq)"/>
+<rect x="350" y="20" width="130" height="36" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/><foreignObject x="355" y="27" width="120" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#1e3a8a; line-height:1.2; text-align:center;">\(q_i\)  query</div></foreignObject>
 <text x="500" y="42" font-size="12" font-weight="400" fill="#475569" text-anchor="start">what am I looking for?</text>
 <line x1="130" y1="95" x2="188" y2="95" stroke="#475569" stroke-width="1.5" marker-end="url(#a3)"/>
-<rect x="190" y="77" width="90" height="36" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="235.0" y="99.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">W_K</text>
-<line x1="280" y1="95" x2="348" y2="95" stroke="#15803d" stroke-width="2" marker-end="url(#a3)"/>
-<rect x="350" y="77" width="130" height="36" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="2"/><text x="415.0" y="99.5" font-size="13" font-weight="700" fill="#14532d" text-anchor="middle">kᵢ  key</text>
+<rect x="190" y="77" width="90" height="36" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><foreignObject x="195" y="84" width="80" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:600; color:#1f2937; line-height:1.2; text-align:center;">\(W_k\)</div></foreignObject>
+<line x1="280" y1="95" x2="348" y2="95" stroke="#7c3aed" stroke-width="2" marker-end="url(#ak)"/>
+<rect x="350" y="77" width="130" height="36" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/><foreignObject x="355" y="84" width="120" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#4c1d95; line-height:1.2; text-align:center;">\(k_i\)  key</div></foreignObject>
 <text x="500" y="99" font-size="12" font-weight="400" fill="#475569" text-anchor="start">what do I advertise?</text>
 <line x1="130" y1="95" x2="188" y2="152" stroke="#475569" stroke-width="1.5" marker-end="url(#a3)"/>
-<rect x="190" y="134" width="90" height="36" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="235.0" y="156.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">W_V</text>
-<line x1="280" y1="152" x2="348" y2="152" stroke="#b45309" stroke-width="2" marker-end="url(#a3)"/>
-<rect x="350" y="134" width="130" height="36" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text x="415.0" y="156.6" font-size="13" font-weight="700" fill="#92400e" text-anchor="middle">vᵢ  value</text>
+<rect x="190" y="134" width="90" height="36" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><foreignObject x="195" y="141" width="80" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:600; color:#1f2937; line-height:1.2; text-align:center;">\(W_v\)</div></foreignObject>
+<line x1="280" y1="152" x2="348" y2="152" stroke="#c2410c" stroke-width="2" marker-end="url(#av)"/>
+<rect x="350" y="134" width="130" height="36" rx="6" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/><foreignObject x="355" y="141" width="120" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#9a3412; line-height:1.2; text-align:center;">\(v_i\)  value</div></foreignObject>
 <text x="500" y="156" font-size="12" font-weight="400" fill="#475569" text-anchor="start">what do I hand over if picked?</text>
 </svg>
 {{< /simulation >}}
@@ -97,11 +232,11 @@ $$
 \end{aligned}
 $$
 
-The query is what this token is looking for. The key is what it advertises to other tokens. The value is what it hands over when another token picks it. Attention is a soft lookup: the query is matched against keys, the matches become weights, and the weights mix the values. Training decides what each projection learns to encode.
+The query says what this token is looking for, the key says what it advertises, and the value is what it contributes when another token picks it. Attention is a soft lookup: the query is matched against keys, the matches become weights, and the weights mix the values. Training decides what each projection learns to encode.
 
 ## How attention computes its output
 
-Token i produces its output in three steps:
+Token \(i\) produces its output in three steps:
 
 1. Score: take the dot product of its query with the key of every token it can see, itself included.
 2. Normalize: run a softmax over those scores so the weights are positive and sum to 1.
@@ -115,62 +250,65 @@ $$
 \end{aligned}
 $$
 
-The √d_k keeps dot products from growing with the head dimension, which would push the softmax toward putting all its weight on one token.
+The \(\sqrt{d_k}\) keeps dot products from growing with the head dimension, which would push the softmax toward putting all its weight on one token.
 
-Here is token 4 ("on") doing this over the sequence "The cat sat on":
+Take token 4 ("on") doing this over the sequence "The cat sat on":
 
 {{< simulation title="One token attends to every token up to and including itself" height="320px" >}}
 <svg viewBox="0 0 760 304" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; font-family: ui-sans-serif, system-ui, sans-serif;">
-<defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+<defs>
+<marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker>
+<marker id="aq4" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1d4ed8"/></marker>
+</defs>
 <rect width="760" height="304" rx="10" fill="#f8fafc"/>
-<text x="55" y="24" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">query</text>
-<text x="198" y="24" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">keys</text>
+<foreignObject x="20" y="12" width="70" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:700; color:#1d4ed8; line-height:1.2; text-align:center;">query (\(q\))</div></foreignObject>
+<foreignObject x="160" y="12" width="76" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:700; color:#7c3aed; line-height:1.2; text-align:center;">keys (\(k\))</div></foreignObject>
 <text x="350" y="24" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">attention weights</text>
-<text x="528" y="24" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">values</text>
+<foreignObject x="490" y="12" width="76" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:700; color:#c2410c; line-height:1.2; text-align:center;">values (\(v\))</div></foreignObject>
 <text x="704" y="24" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">output</text>
-<rect x="20" y="135.0" width="70" height="40" rx="6" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/><text x="55.0" y="159.9" font-size="14" font-weight="700" fill="#7f1d1d" text-anchor="middle">q₄</text>
+<rect x="20" y="135.0" width="70" height="40" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/><foreignObject x="22" y="143" width="66" height="26"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:14px; font-weight:700; color:#1e3a8a; line-height:1.2; text-align:center;">\(q_4\)</div></foreignObject>
 <text x="55" y="193.0" font-size="11" font-weight="400" fill="#64748b" text-anchor="middle">token “on”</text>
-<line x1="90" y1="155.0" x2="148" y2="62" stroke="#b91c1c" stroke-width="1.2" marker-end="url(#a4)"/>
-<rect x="150" y="44" width="96" height="36" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="2"/><text x="198.0" y="66.5" font-size="13" font-weight="700" fill="#14532d" text-anchor="middle">k₁ · The</text>
+<line x1="90" y1="155.0" x2="148" y2="62" stroke="#1d4ed8" stroke-width="1.2" marker-end="url(#aq4)"/>
+<rect x="150" y="44" width="96" height="36" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/><foreignObject x="152" y="50" width="92" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#4c1d95; line-height:1.2; text-align:center;">\(k_1\) · The</div></foreignObject>
 <line x1="246" y1="62" x2="288" y2="62" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"/>
 <rect x="290" y="52" width="120" height="20" rx="4" fill="#e2e8f0"/>
-<rect x="290" y="52" width="6" height="20" rx="4" fill="#15803d"/>
+<rect x="290" y="52" width="6" height="20" rx="4" fill="#7c3aed"/>
 <text x="418" y="67" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">0.05</text>
 <line x1="456" y1="62" x2="478" y2="62" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"/>
-<rect x="480" y="44" width="96" height="36" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text x="528.0" y="66.5" font-size="13" font-weight="700" fill="#92400e" text-anchor="middle">v₁ · The</text>
-<line x1="576" y1="62" x2="612" y2="155.0" stroke="#b45309" stroke-width="1.2"/>
-<line x1="90" y1="155.0" x2="148" y2="124" stroke="#b91c1c" stroke-width="1.4" marker-end="url(#a4)"/>
-<rect x="150" y="106" width="96" height="36" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="2"/><text x="198.0" y="128.6" font-size="13" font-weight="700" fill="#14532d" text-anchor="middle">k₂ · cat</text>
+<rect x="480" y="44" width="96" height="36" rx="6" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/><foreignObject x="482" y="50" width="92" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#9a3412; line-height:1.2; text-align:center;">\(v_1\) · The</div></foreignObject>
+<line x1="576" y1="62" x2="612" y2="155.0" stroke="#c2410c" stroke-width="1.2"/>
+<line x1="90" y1="155.0" x2="148" y2="124" stroke="#1d4ed8" stroke-width="1.4" marker-end="url(#aq4)"/>
+<rect x="150" y="106" width="96" height="36" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/><foreignObject x="152" y="112" width="92" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#4c1d95; line-height:1.2; text-align:center;">\(k_2\) · cat</div></foreignObject>
 <line x1="246" y1="124" x2="288" y2="124" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"/>
 <rect x="290" y="114" width="120" height="20" rx="4" fill="#e2e8f0"/>
-<rect x="290" y="114" width="12" height="20" rx="4" fill="#15803d"/>
+<rect x="290" y="114" width="12" height="20" rx="4" fill="#7c3aed"/>
 <text x="418" y="129" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">0.10</text>
 <line x1="456" y1="124" x2="478" y2="124" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"/>
-<rect x="480" y="106" width="96" height="36" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text x="528.0" y="128.6" font-size="13" font-weight="700" fill="#92400e" text-anchor="middle">v₂ · cat</text>
-<line x1="576" y1="124" x2="612" y2="155.0" stroke="#b45309" stroke-width="1.4"/>
-<line x1="90" y1="155.0" x2="148" y2="186" stroke="#b91c1c" stroke-width="3.4" marker-end="url(#a4)"/>
-<rect x="150" y="168" width="96" height="36" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="2"/><text x="198.0" y="190.6" font-size="13" font-weight="700" fill="#14532d" text-anchor="middle">k₃ · sat</text>
+<rect x="480" y="106" width="96" height="36" rx="6" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/><foreignObject x="482" y="112" width="92" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#9a3412; line-height:1.2; text-align:center;">\(v_2\) · cat</div></foreignObject>
+<line x1="576" y1="124" x2="612" y2="155.0" stroke="#c2410c" stroke-width="1.4"/>
+<line x1="90" y1="155.0" x2="148" y2="186" stroke="#1d4ed8" stroke-width="3.4" marker-end="url(#aq4)"/>
+<rect x="150" y="168" width="96" height="36" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/><foreignObject x="152" y="174" width="92" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#4c1d95; line-height:1.2; text-align:center;">\(k_3\) · sat</div></foreignObject>
 <line x1="246" y1="186" x2="288" y2="186" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"/>
 <rect x="290" y="176" width="120" height="20" rx="4" fill="#e2e8f0"/>
-<rect x="290" y="176" width="72" height="20" rx="4" fill="#15803d"/>
+<rect x="290" y="176" width="72" height="20" rx="4" fill="#7c3aed"/>
 <text x="418" y="191" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">0.60</text>
 <line x1="456" y1="186" x2="478" y2="186" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"/>
-<rect x="480" y="168" width="96" height="36" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text x="528.0" y="190.6" font-size="13" font-weight="700" fill="#92400e" text-anchor="middle">v₃ · sat</text>
-<line x1="576" y1="186" x2="612" y2="155.0" stroke="#b45309" stroke-width="3.4"/>
-<line x1="90" y1="155.0" x2="148" y2="248" stroke="#b91c1c" stroke-width="2.0" marker-end="url(#a4)"/>
-<rect x="150" y="230" width="96" height="36" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="2"/><text x="198.0" y="252.6" font-size="13" font-weight="700" fill="#14532d" text-anchor="middle">k₄ · on</text>
+<rect x="480" y="168" width="96" height="36" rx="6" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/><foreignObject x="482" y="174" width="92" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#9a3412; line-height:1.2; text-align:center;">\(v_3\) · sat</div></foreignObject>
+<line x1="576" y1="186" x2="612" y2="155.0" stroke="#c2410c" stroke-width="3.4"/>
+<line x1="90" y1="155.0" x2="148" y2="248" stroke="#1d4ed8" stroke-width="2.0" marker-end="url(#aq4)"/>
+<rect x="150" y="230" width="96" height="36" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/><foreignObject x="152" y="236" width="92" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#4c1d95; line-height:1.2; text-align:center;">\(k_4\) · on</div></foreignObject>
 <line x1="246" y1="248" x2="288" y2="248" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"/>
 <rect x="290" y="238" width="120" height="20" rx="4" fill="#e2e8f0"/>
-<rect x="290" y="238" width="30" height="20" rx="4" fill="#15803d"/>
+<rect x="290" y="238" width="30" height="20" rx="4" fill="#7c3aed"/>
 <text x="418" y="253" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">0.25</text>
 <line x1="456" y1="248" x2="478" y2="248" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"/>
-<rect x="480" y="230" width="96" height="36" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2"/><text x="528.0" y="252.6" font-size="13" font-weight="700" fill="#92400e" text-anchor="middle">v₄ · on</text>
-<line x1="576" y1="248" x2="612" y2="155.0" stroke="#b45309" stroke-width="2.0"/>
+<rect x="480" y="230" width="96" height="36" rx="6" fill="#ffedd5" stroke="#c2410c" stroke-width="2"/><foreignObject x="482" y="236" width="92" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#9a3412; line-height:1.2; text-align:center;">\(v_4\) · on</div></foreignObject>
+<line x1="576" y1="248" x2="612" y2="155.0" stroke="#c2410c" stroke-width="2.0"/>
 <circle cx="630" cy="155.0" r="18" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
 <text x="630" y="161.0" font-size="16" font-weight="700" fill="#4c1d95" text-anchor="middle">Σ</text>
 <line x1="648" y1="155.0" x2="676" y2="155.0" stroke="#475569" stroke-width="1.5" marker-end="url(#a4)"/>
-<rect x="678" y="135.0" width="72" height="40" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/><text x="714.0" y="159.6" font-size="13" font-weight="700" fill="#4c1d95" text-anchor="middle">out₄</text>
-<text x="380" y="290" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle">weights = softmax(q₄ · kⱼ / √d). They sum to 1, and token 4 attends to itself too (j ≤ i).</text>
+<rect x="678" y="135.0" width="72" height="40" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/><foreignObject x="680" y="143" width="68" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#4c1d95; line-height:1.2; text-align:center;">\(\mathrm{out}_4\)</div></foreignObject>
+<foreignObject x="80" y="278" width="600" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:400; color:#64748b; line-height:1.2; text-align:center;">weights = softmax(\(q_4 \cdot k_j / \sqrt{d}\)). They sum to 1, and token 4 attends to itself too (\(j \le i\)).</div></foreignObject>
 </svg>
 {{< /simulation >}}
 
@@ -178,85 +316,83 @@ Token 4 puts most of its weight on "sat" and some on itself, so its output is mo
 
 ## The causal mask
 
-At position i, the model may attend only to positions j ≤ i. A causal mask enforces this: before the softmax, every score with j > i is set to −∞, which gives that position exactly zero weight. In practice the mask is an additive bias on the attention scores, applied in every layer.
+At position \(i\), the model may attend only to positions \(j \le i\). A causal mask enforces this: before the softmax, every score with \(j > i\) is set to \(-\infty\), which gives that position exactly zero weight. In practice the mask is an additive bias on the attention scores, applied in every layer.
 
 {{< simulation title="Causal mask: a token can only attend to itself and earlier tokens" height="410px" >}}
 <svg viewBox="0 0 760 396" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; font-family: ui-sans-serif, system-ui, sans-serif;">
 <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
 <rect width="760" height="396" rx="10" fill="#f8fafc"/>
-<text x="325.0" y="26" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">key position j</text>
-<text x="70" y="215.0" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">query position i</text>
-<text x="217.0" y="66" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">k₁</text>
-<text x="271.0" y="66" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">k₂</text>
-<text x="325.0" y="66" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">k₃</text>
-<text x="379.0" y="66" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">k₄</text>
-<text x="433.0" y="66" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">k₅</text>
-<text x="178" y="108.0" font-size="13" font-weight="700" fill="#b91c1c" text-anchor="end">q₁</text>
-<rect x="192" y="78" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="217.0" y="106.8" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
+<foreignObject x="265" y="14" width="120" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:700; color:#1f2937; line-height:1.2; text-align:center;">key position \(j\)</div></foreignObject>
+<foreignObject x="20" y="203" width="100" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:700; color:#1f2937; line-height:1.2; text-align:center;">query position \(i\)</div></foreignObject>
+<foreignObject x="200" y="54" width="34" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#7c3aed; line-height:1.2; text-align:center;">\(k_1\)</div></foreignObject>
+<foreignObject x="254" y="54" width="34" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#7c3aed; line-height:1.2; text-align:center;">\(k_2\)</div></foreignObject>
+<foreignObject x="308" y="54" width="34" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#7c3aed; line-height:1.2; text-align:center;">\(k_3\)</div></foreignObject>
+<foreignObject x="362" y="54" width="34" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#7c3aed; line-height:1.2; text-align:center;">\(k_4\)</div></foreignObject>
+<foreignObject x="416" y="54" width="34" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#7c3aed; line-height:1.2; text-align:center;">\(k_5\)</div></foreignObject>
+<foreignObject x="148" y="96" width="30" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#1d4ed8; line-height:1.2; text-align:right;">\(q_1\)</div></foreignObject>
+<rect x="192" y="78" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="217.0" y="106.8" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
 <rect x="246" y="78" width="50" height="50" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="271.0" y="107.5" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">−∞</text>
 <rect x="300" y="78" width="50" height="50" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="325.0" y="107.5" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">−∞</text>
 <rect x="354" y="78" width="50" height="50" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="379.0" y="107.5" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">−∞</text>
 <rect x="408" y="78" width="50" height="50" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="433.0" y="107.5" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">−∞</text>
-<text x="178" y="162.0" font-size="13" font-weight="700" fill="#b91c1c" text-anchor="end">q₂</text>
-<rect x="192" y="132" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="217.0" y="160.8" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="246" y="132" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="271.0" y="160.8" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
+<foreignObject x="148" y="150" width="30" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#1d4ed8; line-height:1.2; text-align:right;">\(q_2\)</div></foreignObject>
+<rect x="192" y="132" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="217.0" y="160.8" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="246" y="132" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="271.0" y="160.8" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
 <rect x="300" y="132" width="50" height="50" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="325.0" y="161.6" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">−∞</text>
 <rect x="354" y="132" width="50" height="50" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="379.0" y="161.6" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">−∞</text>
 <rect x="408" y="132" width="50" height="50" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="433.0" y="161.6" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">−∞</text>
-<text x="178" y="216.0" font-size="13" font-weight="700" fill="#b91c1c" text-anchor="end">q₃</text>
-<rect x="192" y="186" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="217.0" y="214.8" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="246" y="186" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="271.0" y="214.8" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="300" y="186" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="325.0" y="214.8" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
+<foreignObject x="148" y="204" width="30" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#1d4ed8; line-height:1.2; text-align:right;">\(q_3\)</div></foreignObject>
+<rect x="192" y="186" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="217.0" y="214.8" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="246" y="186" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="271.0" y="214.8" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="300" y="186" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="325.0" y="214.8" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
 <rect x="354" y="186" width="50" height="50" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="379.0" y="215.6" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">−∞</text>
 <rect x="408" y="186" width="50" height="50" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="433.0" y="215.6" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">−∞</text>
-<text x="178" y="270.0" font-size="13" font-weight="700" fill="#b91c1c" text-anchor="end">q₄</text>
-<rect x="192" y="240" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="217.0" y="268.9" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="246" y="240" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="271.0" y="268.9" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="300" y="240" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="325.0" y="268.9" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="354" y="240" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="379.0" y="268.9" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
+<foreignObject x="148" y="258" width="30" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#1d4ed8; line-height:1.2; text-align:right;">\(q_4\)</div></foreignObject>
+<rect x="192" y="240" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="217.0" y="268.9" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="246" y="240" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="271.0" y="268.9" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="300" y="240" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="325.0" y="268.9" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="354" y="240" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="379.0" y="268.9" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
 <rect x="408" y="240" width="50" height="50" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="433.0" y="269.6" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">−∞</text>
-<text x="178" y="324.0" font-size="13" font-weight="700" fill="#b91c1c" text-anchor="end">q₅</text>
-<rect x="192" y="294" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="217.0" y="322.9" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="246" y="294" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="271.0" y="322.9" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="300" y="294" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="325.0" y="322.9" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="354" y="294" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="379.0" y="322.9" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="408" y="294" width="50" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="433.0" y="322.9" font-size="11" font-weight="600" fill="#14532d" text-anchor="middle">score</text>
-<rect x="188" y="238" width="274" height="54" rx="8" fill="none" stroke="#b91c1c" stroke-width="3"/>
-<text x="490" y="220" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">Row q₄ (token 4)</text>
-<text x="490" y="237" font-size="12" font-weight="400" fill="#475569" text-anchor="start">can read k₁ to k₄.</text>
-<text x="490" y="254" font-size="12" font-weight="400" fill="#475569" text-anchor="start">k₅ is a future token, so its</text>
-<text x="490" y="271" font-size="12" font-weight="400" fill="#475569" text-anchor="start">score becomes −∞ before the</text>
-<text x="490" y="288" font-size="12" font-weight="400" fill="#475569" text-anchor="start">softmax and its weight is 0.</text>
-<rect x="190" y="366" width="16" height="16" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="198.0" y="378.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle"></text>
-<text x="212" y="378" font-size="12" font-weight="400" fill="#475569" text-anchor="start">allowed</text>
-<rect x="290" y="366" width="16" height="16" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="298.0" y="378.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle"></text>
-<text x="312" y="378" font-size="12" font-weight="400" fill="#475569" text-anchor="start">masked</text>
+<foreignObject x="148" y="312" width="30" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:13px; font-weight:700; color:#1d4ed8; line-height:1.2; text-align:right;">\(q_5\)</div></foreignObject>
+<rect x="192" y="294" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="217.0" y="322.9" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="246" y="294" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="271.0" y="322.9" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="300" y="294" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="325.0" y="322.9" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="354" y="294" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="379.0" y="322.9" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="408" y="294" width="50" height="50" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="433.0" y="322.9" font-size="11" font-weight="600" fill="#4c1d95" text-anchor="middle">score</text>
+<rect x="188" y="238" width="274" height="54" rx="8" fill="none" stroke="#1d4ed8" stroke-width="3"/>
+<foreignObject x="490" y="206" width="200" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:700; color:#1f2937; line-height:1.2; text-align:left;">Row \(q_4\) (token 4)</div></foreignObject>
+<foreignObject x="490" y="224" width="250" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:400; color:#475569; line-height:1.2; text-align:left;">can read \(k_1\) to \(k_4\).</div></foreignObject>
+<foreignObject x="490" y="242" width="260" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:400; color:#475569; line-height:1.2; text-align:left;">\(k_5\) is a future token, so its</div></foreignObject>
+<foreignObject x="490" y="260" width="260" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:400; color:#475569; line-height:1.2; text-align:left;">score becomes \(-\infty\) before the</div></foreignObject>
+<foreignObject x="490" y="278" width="200" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:400; color:#475569; line-height:1.2; text-align:left;">softmax and its weight is 0.</div></foreignObject>
+<rect x="190" y="366" width="16" height="16" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="198.0" y="378.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle"></text>
+<foreignObject x="212" y="366" width="170" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-family: ui-sans-serif, system-ui, sans-serif; font-size:12px; font-weight:400; color:#475569; line-height:1.2; text-align:left;">allowed (\(q_i\) can read \(k_j\))</div></foreignObject>
+<rect x="380" y="366" width="16" height="16" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/><text x="388.0" y="378.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle"></text>
+<text x="402" y="378" font-size="12" font-weight="400" fill="#475569" text-anchor="start">masked</text>
 </svg>
 {{< /simulation >}}
 
-You need the mask even though a generating model has no future tokens to look at. Training processes whole sequences in parallel, and without the mask, position i could read the very token it is supposed to predict. The mask also makes the model a valid probability distribution over sequences, because the autoregressive factorization P(x₁) · P(x₂ | x₁) · P(x₃ | x₁, x₂) … only holds if every position uses earlier positions alone. So the mask is part of the architecture, and it applies when the model processes a prompt in prefill too.
+You need the mask even though a generating model has no future tokens to look at. Training processes whole sequences in parallel, and without the mask, position \(i\) could read the very token it is supposed to predict. The mask also makes the model a valid probability distribution over sequences, because the autoregressive factorization \(P(x_1) \cdot P(x_2 \mid x_1) \cdot P(x_3 \mid x_1, x_2) \dots\) only holds if every position uses earlier positions alone. So the mask is part of the architecture, and it applies when the model processes a prompt in prefill too.
 
-It also has a consequence the cache depends on: nothing a token computes is ever influenced by the tokens after it.
+One consequence of all this: nothing a token computes is ever influenced by the tokens after it.
 
 ## Multi-head attention
 
-Everything above describes one attention head. A real layer runs several heads in parallel, each with its own W_Q, W_K, and W_V. The model dimension is split into h smaller subspaces, each head attends independently, and the outputs are concatenated at the end.
+Everything above describes one attention head. A real layer runs several heads in parallel, each with its own \(W_Q\), \(W_K\), and \(W_V\). The model dimension is split into \(h\) smaller subspaces, each head attends independently, and the outputs are concatenated at the end.
 
-Different heads learn to look for different things. One might track subject-verb agreement, another which noun a pronoun refers to, another the previous few tokens. Nobody assigns these roles; they emerge in training.
+Different heads learn different things. One might track subject-verb agreement, another might track which noun a pronoun refers to, and a third might just look at the previous few tokens. Nobody assigns these roles; they emerge in training.
 
 For caching, this means the model stores one K and one V per token per head, in every layer. A model with 32 heads and 24 layers keeps 768 K vectors and 768 V vectors for each token. The cache size formula below scales with both numbers.
 
 ## Where the cache comes from
 
-Now the observation the post is built on. Start with what each vector depends on.
+In the first layer, \(x_i\) is the token's embedding (plus its position information), so \(q_i\), \(k_i\), and \(v_i\) depend only on that token and its position. In the second layer, \(x_i\) is the first layer's output at position \(i\), which has already mixed in tokens \(1\) to \(i\) through attention. So from layer \(2\) on, \(k_i\) and \(v_i\) depend on every token up to position \(i\).
 
-In the first layer, x_i is the token's embedding (plus its position information), so q_i, k_i, and v_i depend only on that token and its position. In the second layer, x_i is the first layer's output at position i, which has already mixed in tokens 1 to i through attention. So from layer 2 on, k_i and v_i depend on every token up to position i.
+Because of the causal mask, they never depend on anything after position \(i\). When token \(i + 1\) arrives, no number computed for tokens \(1\) to \(i\) changes. Their keys and values, in every layer and every head, are fixed at the moment they are computed. Recomputing them at a later step would give identical results.
 
-Because of the causal mask, they never depend on anything after position i. When token i + 1 arrives, no number computed for tokens 1 to i changes. Their keys and values, in every layer and every head, are fixed at the moment they are computed. Recomputing them at a later step would give identical results.
+The query behaves differently. Token \(i\)'s query is used once, at step \(i\), to read the keys and values of the tokens before it. Nothing later needs it. So queries are always fresh, and keys and values stay valid for the rest of the sequence.
 
-The query behaves differently. Token i's query is used once, at step i, to read the keys and values of the tokens before it. Nothing later needs it. So queries are always fresh, and keys and values stay valid for the rest of the sequence.
-
-The cache stores each token's keys and values when they are computed and reads them back on every later step. Here is the same five-step generation, without and with a cache:
+The cache stores each token's keys and values when they are computed and reads them back on every later step. The same five-step generation, without and with a cache:
 
 {{< simulation title="Keys and values for old tokens: recomputed every step vs read from the cache" height="370px" >}}
 <svg viewBox="0 0 760 354" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; font-family: ui-sans-serif, system-ui, sans-serif;">
@@ -327,7 +463,7 @@ The cache stores each token's keys and values when they are computed and reads t
 
 Without a cache, step 5 pushes all five tokens through the whole network again to rebuild keys and values that step 4 already had. With a cache, step 5 processes only the new token, projects its query, key, and value, appends the key and value to the cache, and reads everything else from it. The saving is not just the projections: the old tokens skip every layer.
 
-You can see the asymmetry in the tensor shapes during decode. Q has one position, because only the new token needs a query. K and V have one entry per token in the context.
+During decode the asymmetry shows up in the tensor shapes: Q has one position, because only the new token needs a query. K and V have one entry per token in the context.
 
 | Tensor | Shape during a decode step |
 | --- | --- |
@@ -337,7 +473,7 @@ You can see the asymmetry in the tensor shapes during decode. Q has one position
 
 ## How big the cache is
 
-For one request, take a model with L layers, H key/value heads per layer, head dimension d, and a current sequence length S. The cache holds:
+For one request, take a model with \(L\) layers, \(H\) key/value heads per layer, head dimension \(d\), and a current sequence length \(S\). The cache holds:
 
 $$
 \text{cache size} = 2 \cdot L \cdot H \cdot d \cdot S \cdot \text{bytes per value}
@@ -360,13 +496,13 @@ For comparison, here is the same model if every one of its 64 heads kept its own
 
 The model weights take about 140 GB in bf16. So a single 100k-token request adds 33 GB on top of that, and a 128k-token request adds about 43 GB. Without grouped-query attention, one 100k-token request would need nearly twice the memory of the weights.
 
-This is why long context is expensive. Each decode step has to read the entire cache from GPU memory, so step time rises with context length. The cache also competes with the weights and with other requests for the same memory, so every extra token of context lowers the number of requests a GPU can serve at once.
+Each decode step has to read the entire cache from GPU memory, so step time rises with context length. The cache also competes with the weights and with other requests for the same memory, so every extra token of context lowers the number of requests a GPU can serve at once.
 
 The cache grows linearly with sequence length, and the per-token cost comes entirely from the model's architecture and precision. You can compute it from a config file without running a benchmark.
 
 ## Variations on the cache
 
-The formula and the argument above stay the same in all of these. They change how the cache is stored, shared, or shrunk.
+The formula and the argument above stay the same. What changes is how the cache is stored and shared.
 
 - **Grouped-query attention (GQA)**: several query heads share one K head and one V head. Llama 3 70B has 64 query heads and 8 K/V heads, so its cache is 8× smaller than the naive formula predicts, with little quality loss. Most current models do this.
 - **Multi-query attention (MQA)**: the extreme version, with a single K head and a single V head shared by all query heads. The cache is smaller still, at a somewhat larger quality cost.
