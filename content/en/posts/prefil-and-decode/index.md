@@ -17,69 +17,81 @@ I'll use one example throughout. The prompt is **The quick brown fox** (four tok
 
 A language model writes one token at a time. At each step it reads all the text so far, predicts the next token, appends it, and repeats. This is called autoregressive generation: the model's own output becomes part of its next input.
 
-{{< simulation title="Autoregressive Generation">}}
-<svg viewBox="0 0 760 356" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; font-family: ui-sans-serif, system-ui, sans-serif;">
-<defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
-<rect width="760" height="356" rx="10" fill="none"/>
-<text x="300" y="24" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">context fed to the model</text>
-<text x="585" y="24" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">model</text>
-<text x="704" y="24" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">predicted</text>
-<text x="14" y="66" font-size="12" font-weight="700" fill="#4338ca" text-anchor="start">prefill</text>
-<rect x="84" y="44" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="108.0" y="65.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">The</text>
-<rect x="136" y="44" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="160.0" y="65.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">quick</text>
-<rect x="188" y="44" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="212.0" y="65.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">brown</text>
-<rect x="240" y="44" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="264.0" y="65.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">fox</text>
-<line x1="500" y1="61" x2="528" y2="61" stroke="#475569" stroke-width="1.5" marker-end="url(#m1)"/>
-<rect x="530" y="44" width="110" height="34" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="585.0" y="65.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">Transformer</text>
-<line x1="640" y1="61" x2="664" y2="61" stroke="#475569" stroke-width="1.5" marker-end="url(#m1)"/>
-<rect x="666" y="44" width="76" height="34" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2"/><text x="704.0" y="65.5" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">jumps</text>
-<text x="14" y="122" font-size="12" font-weight="700" fill="#047857" text-anchor="start">decode 1</text>
-<rect x="84" y="100" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="108.0" y="121.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">The</text>
-<rect x="136" y="100" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="160.0" y="121.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">quick</text>
-<rect x="188" y="100" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="212.0" y="121.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">brown</text>
-<rect x="240" y="100" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="264.0" y="121.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">fox</text>
-<rect x="292" y="100" width="48" height="34" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/><text x="316.0" y="121.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">jumps</text>
-<line x1="500" y1="117" x2="528" y2="117" stroke="#475569" stroke-width="1.5" marker-end="url(#m1)"/>
-<rect x="530" y="100" width="110" height="34" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="585.0" y="121.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">Transformer</text>
-<line x1="640" y1="117" x2="664" y2="117" stroke="#475569" stroke-width="1.5" marker-end="url(#m1)"/>
-<rect x="666" y="100" width="76" height="34" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2"/><text x="704.0" y="121.5" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">over</text>
-<text x="14" y="178" font-size="12" font-weight="700" fill="#047857" text-anchor="start">decode 2</text>
-<rect x="84" y="156" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="108.0" y="177.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">The</text>
-<rect x="136" y="156" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="160.0" y="177.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">quick</text>
-<rect x="188" y="156" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="212.0" y="177.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">brown</text>
-<rect x="240" y="156" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="264.0" y="177.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">fox</text>
-<rect x="292" y="156" width="48" height="34" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/><text x="316.0" y="177.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">jumps</text>
-<rect x="344" y="156" width="48" height="34" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/><text x="368.0" y="177.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">over</text>
-<line x1="500" y1="173" x2="528" y2="173" stroke="#475569" stroke-width="1.5" marker-end="url(#m1)"/>
-<rect x="530" y="156" width="110" height="34" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="585.0" y="177.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">Transformer</text>
-<line x1="640" y1="173" x2="664" y2="173" stroke="#475569" stroke-width="1.5" marker-end="url(#m1)"/>
-<rect x="666" y="156" width="76" height="34" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2"/><text x="704.0" y="177.6" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">the</text>
-<text x="14" y="234" font-size="12" font-weight="700" fill="#047857" text-anchor="start">decode 3</text>
-<rect x="84" y="212" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="108.0" y="233.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">The</text>
-<rect x="136" y="212" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="160.0" y="233.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">quick</text>
-<rect x="188" y="212" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="212.0" y="233.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">brown</text>
-<rect x="240" y="212" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="264.0" y="233.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">fox</text>
-<rect x="292" y="212" width="48" height="34" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/><text x="316.0" y="233.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">jumps</text>
-<rect x="344" y="212" width="48" height="34" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/><text x="368.0" y="233.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">over</text>
-<rect x="396" y="212" width="48" height="34" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/><text x="420.0" y="233.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">the</text>
-<line x1="500" y1="229" x2="528" y2="229" stroke="#475569" stroke-width="1.5" marker-end="url(#m1)"/>
-<rect x="530" y="212" width="110" height="34" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="585.0" y="233.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">Transformer</text>
-<line x1="640" y1="229" x2="664" y2="229" stroke="#475569" stroke-width="1.5" marker-end="url(#m1)"/>
-<rect x="666" y="212" width="76" height="34" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2"/><text x="704.0" y="233.6" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">lazy</text>
-<text x="14" y="290" font-size="12" font-weight="700" fill="#047857" text-anchor="start">decode 4</text>
-<rect x="84" y="268" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="108.0" y="289.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">The</text>
-<rect x="136" y="268" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="160.0" y="289.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">quick</text>
-<rect x="188" y="268" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="212.0" y="289.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">brown</text>
-<rect x="240" y="268" width="48" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="264.0" y="289.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">fox</text>
-<rect x="292" y="268" width="48" height="34" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/><text x="316.0" y="289.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">jumps</text>
-<rect x="344" y="268" width="48" height="34" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/><text x="368.0" y="289.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">over</text>
-<rect x="396" y="268" width="48" height="34" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/><text x="420.0" y="289.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">the</text>
-<rect x="448" y="268" width="48" height="34" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/><text x="472.0" y="289.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">lazy</text>
-<line x1="500" y1="285" x2="528" y2="285" stroke="#475569" stroke-width="1.5" marker-end="url(#m1)"/>
-<rect x="530" y="268" width="110" height="34" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="585.0" y="289.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">Transformer</text>
-<line x1="640" y1="285" x2="664" y2="285" stroke="#475569" stroke-width="1.5" marker-end="url(#m1)"/>
-<rect x="666" y="268" width="76" height="34" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2"/><text x="704.0" y="289.6" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">dog</text>
-<text x="380" y="338" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle">Blue: prompt. Green: tokens the model wrote earlier. Amber: the token it predicts from this context.</text>
+{{< simulation title="Autoregressive generation: each step reads the whole context and predicts one token" >}}
+<svg class="dg" viewBox="0 0 760 364" role="img" aria-label="Five steps of generation. The prompt The quick brown fox goes in and jumps comes out; each predicted token is appended to the next step's context." xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="pd1" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path class="ah" d="M 0 0 L 10 5 L 0 10 z"/></marker>
+<marker id="pd1o" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path class="ah-out" d="M 0 0 L 10 5 L 0 10 z"/></marker>
+</defs>
+<text x="270" y="22" class="t-muted" font-size="12" font-weight="700" text-anchor="middle">context fed to the model</text>
+<text x="585" y="22" class="t-muted" font-size="12" font-weight="700" text-anchor="middle">model</text>
+<text x="704" y="22" class="t-muted" font-size="12" font-weight="700" text-anchor="middle">predicted</text>
+<text x="14" y="57" class="t-pres" font-size="12" font-weight="700" text-anchor="start">prefill</text>
+<rect x="84" y="36" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="108" y="57.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">The</text>
+<rect x="136" y="36" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="160" y="57.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">quick</text>
+<rect x="188" y="36" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="212" y="57.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">brown</text>
+<rect x="240" y="36" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="264" y="57.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">fox</text>
+<line x1="500" y1="53" x2="528" y2="53" class="l" stroke-width="1.5" marker-end="url(#pd1)"/>
+<rect x="530" y="36" width="110" height="34" rx="6" class="b-op" stroke-width="1.5"/><text x="585" y="57.68" font-size="13" font-weight="600" text-anchor="middle">Transformer</text>
+<line x1="640" y1="53" x2="664" y2="53" class="l" stroke-width="1.5" marker-end="url(#pd1)"/>
+<rect x="666" y="36" width="76" height="34" rx="6" class="b-out" stroke-width="2"/><text x="704" y="57.68" class="t-out" font-size="13" font-weight="700" text-anchor="middle">jumps</text>
+<path d="M 704 70 C 704 83, 316 79, 316 90" class="l-out" stroke-width="1.4" marker-end="url(#pd1o)" stroke-dasharray="4 3"/>
+<text x="14" y="113" class="t-decs" font-size="12" font-weight="700" text-anchor="start">decode 1</text>
+<rect x="84" y="92" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="108" y="113.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">The</text>
+<rect x="136" y="92" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="160" y="113.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">quick</text>
+<rect x="188" y="92" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="212" y="113.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">brown</text>
+<rect x="240" y="92" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="264" y="113.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">fox</text>
+<rect x="292" y="92" width="48" height="34" rx="6" class="b-dec" stroke-width="2.2"/><text x="316" y="113.32" class="t-dec" font-size="12" font-weight="700" text-anchor="middle">jumps</text>
+<line x1="500" y1="109" x2="528" y2="109" class="l" stroke-width="1.5" marker-end="url(#pd1)"/>
+<rect x="530" y="92" width="110" height="34" rx="6" class="b-op" stroke-width="1.5"/><text x="585" y="113.68" font-size="13" font-weight="600" text-anchor="middle">Transformer</text>
+<line x1="640" y1="109" x2="664" y2="109" class="l" stroke-width="1.5" marker-end="url(#pd1)"/>
+<rect x="666" y="92" width="76" height="34" rx="6" class="b-out" stroke-width="2"/><text x="704" y="113.68" class="t-out" font-size="13" font-weight="700" text-anchor="middle">over</text>
+<path d="M 704 126 C 704 139, 368 135, 368 146" class="l-out" stroke-width="1.4" marker-end="url(#pd1o)" stroke-dasharray="4 3"/>
+<text x="14" y="169" class="t-decs" font-size="12" font-weight="700" text-anchor="start">decode 2</text>
+<rect x="84" y="148" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="108" y="169.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">The</text>
+<rect x="136" y="148" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="160" y="169.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">quick</text>
+<rect x="188" y="148" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="212" y="169.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">brown</text>
+<rect x="240" y="148" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="264" y="169.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">fox</text>
+<rect x="292" y="148" width="48" height="34" rx="6" class="b-dec" stroke-width="1.5"/><text x="316" y="169.32" class="t-dec" font-size="12" font-weight="600" text-anchor="middle">jumps</text>
+<rect x="344" y="148" width="48" height="34" rx="6" class="b-dec" stroke-width="2.2"/><text x="368" y="169.32" class="t-dec" font-size="12" font-weight="700" text-anchor="middle">over</text>
+<line x1="500" y1="165" x2="528" y2="165" class="l" stroke-width="1.5" marker-end="url(#pd1)"/>
+<rect x="530" y="148" width="110" height="34" rx="6" class="b-op" stroke-width="1.5"/><text x="585" y="169.68" font-size="13" font-weight="600" text-anchor="middle">Transformer</text>
+<line x1="640" y1="165" x2="664" y2="165" class="l" stroke-width="1.5" marker-end="url(#pd1)"/>
+<rect x="666" y="148" width="76" height="34" rx="6" class="b-out" stroke-width="2"/><text x="704" y="169.68" class="t-out" font-size="13" font-weight="700" text-anchor="middle">the</text>
+<path d="M 704 182 C 704 195, 420 191, 420 202" class="l-out" stroke-width="1.4" marker-end="url(#pd1o)" stroke-dasharray="4 3"/>
+<text x="14" y="225" class="t-decs" font-size="12" font-weight="700" text-anchor="start">decode 3</text>
+<rect x="84" y="204" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="108" y="225.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">The</text>
+<rect x="136" y="204" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="160" y="225.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">quick</text>
+<rect x="188" y="204" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="212" y="225.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">brown</text>
+<rect x="240" y="204" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="264" y="225.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">fox</text>
+<rect x="292" y="204" width="48" height="34" rx="6" class="b-dec" stroke-width="1.5"/><text x="316" y="225.32" class="t-dec" font-size="12" font-weight="600" text-anchor="middle">jumps</text>
+<rect x="344" y="204" width="48" height="34" rx="6" class="b-dec" stroke-width="1.5"/><text x="368" y="225.32" class="t-dec" font-size="12" font-weight="600" text-anchor="middle">over</text>
+<rect x="396" y="204" width="48" height="34" rx="6" class="b-dec" stroke-width="2.2"/><text x="420" y="225.32" class="t-dec" font-size="12" font-weight="700" text-anchor="middle">the</text>
+<line x1="500" y1="221" x2="528" y2="221" class="l" stroke-width="1.5" marker-end="url(#pd1)"/>
+<rect x="530" y="204" width="110" height="34" rx="6" class="b-op" stroke-width="1.5"/><text x="585" y="225.68" font-size="13" font-weight="600" text-anchor="middle">Transformer</text>
+<line x1="640" y1="221" x2="664" y2="221" class="l" stroke-width="1.5" marker-end="url(#pd1)"/>
+<rect x="666" y="204" width="76" height="34" rx="6" class="b-out" stroke-width="2"/><text x="704" y="225.68" class="t-out" font-size="13" font-weight="700" text-anchor="middle">lazy</text>
+<path d="M 704 238 C 704 251, 472 247, 472 258" class="l-out" stroke-width="1.4" marker-end="url(#pd1o)" stroke-dasharray="4 3"/>
+<text x="14" y="281" class="t-decs" font-size="12" font-weight="700" text-anchor="start">decode 4</text>
+<rect x="84" y="260" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="108" y="281.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">The</text>
+<rect x="136" y="260" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="160" y="281.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">quick</text>
+<rect x="188" y="260" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="212" y="281.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">brown</text>
+<rect x="240" y="260" width="48" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="264" y="281.32" class="t-pre" font-size="12" font-weight="600" text-anchor="middle">fox</text>
+<rect x="292" y="260" width="48" height="34" rx="6" class="b-dec" stroke-width="1.5"/><text x="316" y="281.32" class="t-dec" font-size="12" font-weight="600" text-anchor="middle">jumps</text>
+<rect x="344" y="260" width="48" height="34" rx="6" class="b-dec" stroke-width="1.5"/><text x="368" y="281.32" class="t-dec" font-size="12" font-weight="600" text-anchor="middle">over</text>
+<rect x="396" y="260" width="48" height="34" rx="6" class="b-dec" stroke-width="1.5"/><text x="420" y="281.32" class="t-dec" font-size="12" font-weight="600" text-anchor="middle">the</text>
+<rect x="448" y="260" width="48" height="34" rx="6" class="b-dec" stroke-width="2.2"/><text x="472" y="281.32" class="t-dec" font-size="12" font-weight="700" text-anchor="middle">lazy</text>
+<line x1="500" y1="277" x2="528" y2="277" class="l" stroke-width="1.5" marker-end="url(#pd1)"/>
+<rect x="530" y="260" width="110" height="34" rx="6" class="b-op" stroke-width="1.5"/><text x="585" y="281.68" font-size="13" font-weight="600" text-anchor="middle">Transformer</text>
+<line x1="640" y1="277" x2="664" y2="277" class="l" stroke-width="1.5" marker-end="url(#pd1)"/>
+<rect x="666" y="260" width="76" height="34" rx="6" class="b-out" stroke-width="2"/><text x="704" y="281.68" class="t-out" font-size="13" font-weight="700" text-anchor="middle">dog</text>
+<rect x="120" y="324" width="14" height="14" rx="3" class="b-pre" stroke-width="1.5"/>
+<text x="140" y="335" class="t-muted" font-size="12" font-weight="400" text-anchor="start">prompt</text>
+<rect x="200.4" y="324" width="14" height="14" rx="3" class="b-dec" stroke-width="1.5"/>
+<text x="220.4" y="335" class="t-muted" font-size="12" font-weight="400" text-anchor="start">written by the model earlier</text>
+<rect x="421.6" y="324" width="14" height="14" rx="3" class="b-out" stroke-width="1.5"/>
+<text x="441.6" y="335" class="t-muted" font-size="12" font-weight="400" text-anchor="start">predicted from this context</text>
+<text x="380" y="354" class="t-muted" font-size="11" font-weight="400" text-anchor="middle">Dashed arrow: each prediction is appended to the next step's context.</text>
 </svg>
 {{< /simulation >}}
 
@@ -109,52 +121,67 @@ The prompt tokens are all known up front, so nothing forces the model to read th
 
 Suppose the model has 4 layers. Within a layer, all 4 tokens are processed side by side. The layers themselves still run in order, because layer 2 needs the output of layer 1.
 
-{{< simulation title="Prefill: tokens run in parallel inside each layer, layers run in sequence">}}
-<svg viewBox="0 0 760 402" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; font-family: ui-sans-serif, system-ui, sans-serif;">
-<defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
-<rect width="760" height="402" rx="10" fill="none"/>
-<text x="343" y="24" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">4 prompt tokens, side by side</text>
-<text x="112" y="69" font-size="13" font-weight="700" fill="#1f2937" text-anchor="end">Layer 1</text>
-<rect x="130" y="44" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="178.0" y="68.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">The</text>
-<line x1="178" y1="86" x2="178" y2="104" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<rect x="240" y="44" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="288.0" y="68.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">quick</text>
-<line x1="288" y1="86" x2="288" y2="104" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<rect x="350" y="44" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="398.0" y="68.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">brown</text>
-<line x1="398" y1="86" x2="398" y2="104" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<rect x="460" y="44" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="508.0" y="68.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">fox</text>
-<line x1="508" y1="86" x2="508" y2="104" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<text x="580" y="69" font-size="13" font-weight="700" fill="#4338ca" text-anchor="start">round 1</text>
-<text x="112" y="131" font-size="13" font-weight="700" fill="#1f2937" text-anchor="end">Layer 2</text>
-<rect x="130" y="106" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="178.0" y="130.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">The</text>
-<line x1="178" y1="148" x2="178" y2="166" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<rect x="240" y="106" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="288.0" y="130.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">quick</text>
-<line x1="288" y1="148" x2="288" y2="166" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<rect x="350" y="106" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="398.0" y="130.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">brown</text>
-<line x1="398" y1="148" x2="398" y2="166" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<rect x="460" y="106" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="508.0" y="130.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">fox</text>
-<line x1="508" y1="148" x2="508" y2="166" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<text x="580" y="131" font-size="13" font-weight="700" fill="#4338ca" text-anchor="start">round 2</text>
-<text x="112" y="193" font-size="13" font-weight="700" fill="#1f2937" text-anchor="end">Layer 3</text>
-<rect x="130" y="168" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="178.0" y="192.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">The</text>
-<line x1="178" y1="210" x2="178" y2="228" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<rect x="240" y="168" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="288.0" y="192.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">quick</text>
-<line x1="288" y1="210" x2="288" y2="228" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<rect x="350" y="168" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="398.0" y="192.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">brown</text>
-<line x1="398" y1="210" x2="398" y2="228" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<rect x="460" y="168" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="508.0" y="192.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">fox</text>
-<line x1="508" y1="210" x2="508" y2="228" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<text x="580" y="193" font-size="13" font-weight="700" fill="#4338ca" text-anchor="start">round 3</text>
-<text x="112" y="255" font-size="13" font-weight="700" fill="#1f2937" text-anchor="end">Layer 4</text>
-<rect x="130" y="230" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="178.0" y="254.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">The</text>
-<rect x="240" y="230" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="288.0" y="254.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">quick</text>
-<rect x="350" y="230" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="398.0" y="254.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">brown</text>
-<rect x="460" y="230" width="96" height="40" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="508.0" y="254.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">fox</text>
-<text x="580" y="255" font-size="13" font-weight="700" fill="#4338ca" text-anchor="start">round 4</text>
-<line x1="240" y1="274" x2="240" y2="316" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<line x1="508" y1="274" x2="508" y2="316" stroke="#475569" stroke-width="1.5" marker-end="url(#m2)"/>
-<rect x="140" y="318" width="200" height="40" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="240.0" y="342.6" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">KV cache: 4 entries</text>
-<rect x="408" y="318" width="200" height="40" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="508.0" y="342.6" font-size="13" font-weight="700" fill="#1f2937" text-anchor="middle">first token: “jumps”</text>
-<text x="380" y="384" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle">Tokens run in parallel within a layer. Layers still run in order, so there are 4 rounds, not 16.</text>
+{{< simulation title="Prefill: tokens run in parallel inside each layer, layers run in sequence" >}}
+<svg class="dg" viewBox="0 0 760 404" role="img" aria-label="Prefill with 4 layers. All four prompt tokens pass through each layer together; layers run one after another. Every layer writes keys and values to the cache, and the last position predicts jumps." xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="pd2" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path class="ah" d="M 0 0 L 10 5 L 0 10 z"/></marker>
+<marker id="pd2p" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path class="ah-pre" d="M 0 0 L 10 5 L 0 10 z"/></marker>
+<marker id="pd2o" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path class="ah-out" d="M 0 0 L 10 5 L 0 10 z"/></marker>
+</defs>
+<text x="343" y="22" class="t-muted" font-size="12" font-weight="700" text-anchor="middle">4 prompt tokens, side by side</text>
+<text x="697" y="22" class="t-muted" font-size="12" font-weight="700" text-anchor="middle">cache writes</text>
+<text x="112" y="65" font-size="13" font-weight="700" text-anchor="end">Layer 1</text>
+<rect x="130" y="40" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="178" y="64.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">The</text>
+<line x1="178" y1="82" x2="178" y2="100" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<rect x="240" y="40" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="288" y="64.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">quick</text>
+<line x1="288" y1="82" x2="288" y2="100" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<rect x="350" y="40" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="398" y="64.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">brown</text>
+<line x1="398" y1="82" x2="398" y2="100" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<rect x="460" y="40" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="508" y="64.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">fox</text>
+<line x1="508" y1="82" x2="508" y2="100" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<text x="575" y="65" class="t-pres" font-size="13" font-weight="700" text-anchor="start">round 1</text>
+<rect x="652" y="46" width="90" height="28" rx="6" class="b-tok" stroke-width="1.5"/><text x="697" y="64.32" font-size="12" font-weight="600" text-anchor="middle">K, V × 4</text>
+<text x="112" y="127" font-size="13" font-weight="700" text-anchor="end">Layer 2</text>
+<rect x="130" y="102" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="178" y="126.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">The</text>
+<line x1="178" y1="144" x2="178" y2="162" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<rect x="240" y="102" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="288" y="126.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">quick</text>
+<line x1="288" y1="144" x2="288" y2="162" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<rect x="350" y="102" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="398" y="126.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">brown</text>
+<line x1="398" y1="144" x2="398" y2="162" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<rect x="460" y="102" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="508" y="126.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">fox</text>
+<line x1="508" y1="144" x2="508" y2="162" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<text x="575" y="127" class="t-pres" font-size="13" font-weight="700" text-anchor="start">round 2</text>
+<rect x="652" y="108" width="90" height="28" rx="6" class="b-tok" stroke-width="1.5"/><text x="697" y="126.32" font-size="12" font-weight="600" text-anchor="middle">K, V × 4</text>
+<text x="112" y="189" font-size="13" font-weight="700" text-anchor="end">Layer 3</text>
+<rect x="130" y="164" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="178" y="188.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">The</text>
+<line x1="178" y1="206" x2="178" y2="224" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<rect x="240" y="164" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="288" y="188.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">quick</text>
+<line x1="288" y1="206" x2="288" y2="224" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<rect x="350" y="164" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="398" y="188.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">brown</text>
+<line x1="398" y1="206" x2="398" y2="224" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<rect x="460" y="164" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="508" y="188.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">fox</text>
+<line x1="508" y1="206" x2="508" y2="224" class="l-pre" stroke-width="1.5" marker-end="url(#pd2p)"/>
+<text x="575" y="189" class="t-pres" font-size="13" font-weight="700" text-anchor="start">round 3</text>
+<rect x="652" y="170" width="90" height="28" rx="6" class="b-tok" stroke-width="1.5"/><text x="697" y="188.32" font-size="12" font-weight="600" text-anchor="middle">K, V × 4</text>
+<text x="112" y="251" font-size="13" font-weight="700" text-anchor="end">Layer 4</text>
+<rect x="130" y="226" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="178" y="250.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">The</text>
+<rect x="240" y="226" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="288" y="250.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">quick</text>
+<rect x="350" y="226" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="398" y="250.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">brown</text>
+<rect x="460" y="226" width="96" height="40" rx="6" class="b-pre" stroke-width="1.5"/><text x="508" y="250.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">fox</text>
+<text x="575" y="251" class="t-pres" font-size="13" font-weight="700" text-anchor="start">round 4</text>
+<rect x="652" y="232" width="90" height="28" rx="6" class="b-tok" stroke-width="1.5"/><text x="697" y="250.32" font-size="12" font-weight="600" text-anchor="middle">K, V × 4</text>
+<path d="M 697 262 L 697 314" class="l" stroke-width="1.5" marker-end="url(#pd2)"/>
+<line x1="697" y1="74" x2="697" y2="108" class="l-faint" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="697" y1="136" x2="697" y2="170" class="l-faint" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="697" y1="198" x2="697" y2="232" class="l-faint" stroke-width="1.2" stroke-dasharray="3 3"/>
+<rect x="622" y="316" width="120" height="44" rx="6" class="b-tok" stroke-width="1.5"/>
+<text x="682" y="334" font-size="13" font-weight="700" text-anchor="middle">KV cache</text>
+<text x="682" y="351" class="t-muted" font-size="11" font-weight="400" text-anchor="middle">4 tokens × 4 layers</text>
+<line x1="508" y1="272" x2="508" y2="314" class="l-out" stroke-width="1.6" marker-end="url(#pd2o)"/>
+<text x="516" y="298" class="t-muted" font-size="11" font-weight="400" text-anchor="start">last position</text>
+<rect x="408" y="316" width="200" height="44" rx="6" class="b-out" stroke-width="2"/>
+<text x="508" y="343" class="t-out" font-size="13" font-weight="700" text-anchor="middle">first token: “jumps”</text>
+<text x="380" y="392" class="t-muted" font-size="12" font-weight="400" text-anchor="middle">Tokens run in parallel within a layer. Layers still run in order, so there are 4 rounds, not 16.</text>
 </svg>
 {{< /simulation >}}
 
@@ -168,53 +195,63 @@ After prefill, the model predicts one token at a time, and each token depends on
 
 Step through the example below. The first step is prefill, and the next four are decode steps.
 
-{{< simulation title="Prefill, then decode: what goes through the model at each step">}}
-<div id="pd-widget" style="background:transparent;color:#1e293b;border-radius:10px;padding:16px;font-family:ui-sans-serif,system-ui,sans-serif;">
+{{< simulation title="Prefill, then decode: what goes through the model at each step" >}}
+<div id="pd-widget">
 <style>
-#pd-widget .pd-seq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#pd-widget{color:var(--dg-ink);font-family:ui-sans-serif,system-ui,sans-serif}
+#pd-widget .pd-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+#pd-widget .pd-tab{padding:4px 10px;font-size:12px;font-weight:700;border-radius:999px;border:1.5px solid var(--dg-faint);background:transparent;color:var(--dg-muted);cursor:pointer}
+#pd-widget .pd-tab.t-pre.on{background:var(--dg-pre);border-color:var(--dg-pre);color:var(--dg-on-pre)}
+#pd-widget .pd-tab.t-dec.on{background:var(--dg-dec);border-color:var(--dg-dec);color:var(--dg-on-dec)}
+#pd-widget .pd-seq{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 #pd-widget .pd-col{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px}
-#pd-widget .pd-pill{width:64px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-sizing:border-box}
-#pd-widget .pd-cap{font-size:11px;color:#64748b;height:14px}
-#pd-widget .k-p{border:2px solid #4f46e5}
-#pd-widget .k-g{border:2px solid #059669}
-#pd-widget .s-proc.k-p{background:#a5b4fc;color:#1e1b4b}
-#pd-widget .s-proc.k-g{background:#6ee7b7;color:#064e3b}
-#pd-widget .s-cache{background:#f1f5f9;color:#475569}
-#pd-widget .s-out{background:#fef3c7;border-color:#d97706;color:#78350f}
-#pd-widget .s-future{background:transparent;border:2px dashed #cbd5e1;color:#94a3b8}
-#pd-widget .pd-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:#475569;margin-bottom:12px}
-#pd-widget .pd-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px;box-sizing:border-box}
+#pd-widget .pd-pill{width:64px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-sizing:border-box;border:2px solid transparent;transition:background-color .2s,border-color .2s,color .2s}
+#pd-widget .pd-cap{font-size:11px;color:var(--dg-muted);height:14px}
+#pd-widget .s-proc.k-p{background:var(--dg-pre);border-color:var(--dg-pre);color:var(--dg-on-pre)}
+#pd-widget .s-proc.k-g{background:var(--dg-dec);border-color:var(--dg-dec);color:var(--dg-on-dec)}
+#pd-widget .s-cache{background:var(--dg-tok-bg);color:var(--dg-muted)}
+#pd-widget .s-cache.k-p{border-color:var(--dg-pre)}
+#pd-widget .s-cache.k-g{border-color:var(--dg-dec)}
+#pd-widget .s-out{background:var(--dg-out-bg);border-color:var(--dg-out);color:var(--dg-out-ink)}
+#pd-widget .s-future{background:transparent;border:2px dashed var(--dg-faint);color:var(--dg-muted)}
+#pd-widget .pd-legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--dg-muted);margin-bottom:16px}
+#pd-widget .pd-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px;box-sizing:border-box;border:2px solid}
 #pd-widget .pd-l1{font-size:15px;font-weight:700;margin-bottom:4px}
-#pd-widget .pd-l2{font-size:14px;color:#334155;margin-bottom:12px}
-#pd-widget .pd-bar{height:6px;background:#e2e8f0;border-radius:3px;overflow:hidden;margin-bottom:12px}
-#pd-widget .pd-bar span{display:block;height:100%;background:#059669;transition:width .2s}
-#pd-widget button{padding:8px 14px;font-size:14px;font-weight:600;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;margin-right:8px}
-#pd-widget button.pd-primary{background:#059669;border-color:#059669;color:#fff}
+#pd-widget .pd-l2{font-size:14px;color:var(--dg-muted);margin-bottom:14px;min-height:20px}
+#pd-widget .pd-cache{display:flex;align-items:center;gap:10px;margin-bottom:16px;font-size:12px;color:var(--dg-muted)}
+#pd-widget .pd-slots{display:flex;gap:4px}
+#pd-widget .pd-slot{width:22px;height:14px;border-radius:3px;border:1.5px dashed var(--dg-faint);box-sizing:border-box;transition:background-color .2s,border-color .2s}
+#pd-widget .pd-slot.f-p{background:var(--dg-pre-bg);border:1.5px solid var(--dg-pre)}
+#pd-widget .pd-slot.f-g{background:var(--dg-dec-bg);border:1.5px solid var(--dg-dec)}
+#pd-widget .pd-slot.f-new{box-shadow:0 0 0 2px var(--dg-out)}
+#pd-widget button.pd-btn{padding:8px 14px;font-size:14px;font-weight:600;border-radius:8px;border:1px solid var(--dg-faint);background:var(--dg-surface);color:var(--dg-ink);cursor:pointer;margin:0 8px 6px 0}
+#pd-widget button.pd-primary{background:var(--dg-dec);border-color:var(--dg-dec);color:var(--dg-on-dec)}
 #pd-widget button:disabled{opacity:.45;cursor:not-allowed}
 </style>
+<div class="pd-tabs" id="pd-tabs"></div>
 <div class="pd-seq" id="pd-seq"></div>
 <div class="pd-legend">
-<span><i style="background:#a5b4fc;border:2px solid #4f46e5"></i>prompt token being processed</span>
-<span><i style="background:#6ee7b7;border:2px solid #059669"></i>new input token</span>
-<span><i style="background:#f1f5f9;border:2px solid #94a3b8"></i>already in the KV cache</span>
-<span><i style="background:#fef3c7;border:2px solid #d97706"></i>predicted this step</span>
+<span><i style="background:var(--dg-pre);border-color:var(--dg-pre)"></i>prompt token going through the model</span>
+<span><i style="background:var(--dg-dec);border-color:var(--dg-dec)"></i>newest token going through the model</span>
+<span><i style="background:var(--dg-tok-bg);border-color:var(--dg-tok)"></i>already in the KV cache</span>
+<span><i style="background:var(--dg-out-bg);border-color:var(--dg-out)"></i>predicted this step</span>
 </div>
 <div class="pd-l1" id="pd-l1"></div>
 <div class="pd-l2" id="pd-l2"></div>
-<div class="pd-bar"><span id="pd-bar" style="width:0%"></span></div>
+<div class="pd-cache"><span>KV cache</span><div class="pd-slots" id="pd-slots"></div><span id="pd-n"></span></div>
 <div>
-<button type="button" id="pd-prev">← Back</button>
-<button type="button" class="pd-primary" id="pd-next">Next step →</button>
-<button type="button" id="pd-reset">Reset</button>
+<button type="button" class="pd-btn" id="pd-prev">← Back</button>
+<button type="button" class="pd-btn pd-primary" id="pd-next">Next step →</button>
+<button type="button" class="pd-btn" id="pd-reset">Reset</button>
 </div>
 <script>
 (function () {
   var T = ['The','quick','brown','fox','jumps','over','the','lazy','dog'];
   var P = 4, MAX = 4, s = 0;
-  var seq = document.getElementById('pd-seq');
-  var l1 = document.getElementById('pd-l1'), l2 = document.getElementById('pd-l2');
-  var bar = document.getElementById('pd-bar');
-  var prev = document.getElementById('pd-prev'), next = document.getElementById('pd-next');
+  function $(id) { return document.getElementById(id); }
+  var seq = $('pd-seq'), tabs = $('pd-tabs'), slots = $('pd-slots');
+  var l1 = $('pd-l1'), l2 = $('pd-l2'), nEl = $('pd-n');
+  var prev = $('pd-prev'), next = $('pd-next');
   function state(i) {
     if (i === P + s) return 'out';
     if (i > P + s) return 'future';
@@ -223,6 +260,15 @@ Step through the example below. The first step is prefill, and the next four are
     return 'cache';
   }
   var caps = { proc: 'input', cache: 'cached', out: 'predicted', future: '' };
+  for (var k = 0; k <= MAX; k++) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pd-tab ' + (k === 0 ? 't-pre' : 't-dec');
+    b.textContent = k === 0 ? 'Prefill' : 'Decode ' + k;
+    b.setAttribute('data-s', k);
+    b.addEventListener('click', function () { s = +this.getAttribute('data-s'); render(); });
+    tabs.appendChild(b);
+  }
   function render() {
     seq.innerHTML = '';
     for (var i = 0; i < T.length; i++) {
@@ -230,10 +276,19 @@ Step through the example below. The first step is prefill, and the next four are
       var col = document.createElement('div'); col.className = 'pd-col';
       var pill = document.createElement('div');
       pill.className = 'pd-pill ' + (i < P ? 'k-p' : 'k-g') + ' s-' + st;
-      pill.textContent = T[i];
+      pill.textContent = st === 'future' ? '' : T[i];
       var cap = document.createElement('div'); cap.className = 'pd-cap'; cap.textContent = caps[st];
       col.appendChild(pill); col.appendChild(cap); seq.appendChild(col);
     }
+    var filled = P + s;
+    slots.innerHTML = '';
+    for (var j = 0; j < P + MAX; j++) {
+      var sl = document.createElement('div');
+      sl.className = 'pd-slot' + (j < filled ? (j < P ? ' f-p' : ' f-g') : '') +
+        ((s === 0 ? j < P : j === filled - 1) ? ' f-new' : '');
+      slots.appendChild(sl);
+    }
+    nEl.textContent = filled + ' of ' + (P + MAX) + ' entries';
     if (s === 0) {
       l1.textContent = 'Prefill: all 4 prompt tokens go through the model together.';
       l2.textContent = 'Cache: 0 → 4 entries. Predicted: “' + T[P] + '”.';
@@ -241,19 +296,19 @@ Step through the example below. The first step is prefill, and the next four are
       l1.textContent = 'Decode step ' + s + ': only “' + T[P + s - 1] + '” goes through the model.';
       l2.textContent = 'It attends to the ' + (P + s - 1) + ' cached entries plus itself. Cache: ' + (P + s - 1) + ' → ' + (P + s) + ' entries. Predicted: “' + T[P + s] + '”.';
     }
-    bar.style.width = (s / MAX * 100) + '%';
+    var tb = tabs.children;
+    for (var m = 0; m < tb.length; m++) tb[m].className = tb[m].className.replace(' on', '') + (m === s ? ' on' : '');
     prev.disabled = s === 0;
     next.disabled = s === MAX;
     next.textContent = s === MAX ? 'Done' : 'Next step →';
   }
   next.addEventListener('click', function () { if (s < MAX) { s++; render(); } });
   prev.addEventListener('click', function () { if (s > 0) { s--; render(); } });
-  document.getElementById('pd-reset').addEventListener('click', function () { s = 0; render(); });
+  $('pd-reset').addEventListener('click', function () { s = 0; render(); });
   render();
 })();
 </script>
 </div>
-
 {{< /simulation >}}
 
 After prefill the cache holds 4 entries, one per prompt token. Each decode step adds one more, so after 4 decode steps it holds 8. The token written last is never in the cache yet, because it only goes through the model, and gets its entry, on the following step.
@@ -264,39 +319,44 @@ The work per step is roughly constant: one token through the model, plus attenti
 
 Here is a whole request on a time axis. It shows one long prefill step followed by many short decode steps.
 
-{{< simulation title="Wall-clock view of one request: one long prefill step, then many short decode steps">}}
-<svg viewBox="0 0 760 240" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; font-family: ui-sans-serif, system-ui, sans-serif;">
-<defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
-<rect width="760" height="240" rx="10" fill="none"/>
-<line x1="40" y1="170" x2="740" y2="170" stroke="#cbd5e1" stroke-width="1.5"/>
-<rect x="40" y="70" width="200" height="100" rx="6" fill="#4f46e5" stroke="#4338ca" stroke-width="1"/>
-<text x="140" y="112" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">PREFILL</text>
-<text x="140" y="134" font-size="12" font-weight="400" fill="#e0e7ff" text-anchor="middle">2,000 prompt tokens</text>
-<text x="140" y="150" font-size="12" font-weight="400" fill="#e0e7ff" text-anchor="middle">in one pass</text>
-<rect x="250" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<rect x="270" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<rect x="290" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<rect x="310" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<rect x="330" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<rect x="350" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<rect x="370" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<rect x="390" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<rect x="410" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<rect x="430" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<text x="470" y="160" font-size="18" font-weight="700" fill="#475569" text-anchor="middle">…</text>
-<rect x="500" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<rect x="520" y="130" width="14" height="40" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.2"/>
-<line x1="250" y1="118" x2="534" y2="118" stroke="#059669" stroke-width="1.5"/>
-<text x="392" y="108" font-size="13" font-weight="700" fill="#047857" text-anchor="middle">DECODE: 199 steps × ≈ 25 ms ≈ 5 s</text>
-<line x1="240" y1="40" x2="240" y2="170" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 3"/>
-<text x="246" y="52" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">TTFT ≈ 0.5 s: the first token appears</text>
-<line x1="560" y1="100" x2="560" y2="170" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 3"/>
-<text x="40" y="192" font-size="12" font-weight="400" fill="#475569" text-anchor="middle">t = 0</text>
-<text x="240" y="192" font-size="12" font-weight="400" fill="#475569" text-anchor="middle">0.5 s</text>
-<text x="560" y="192" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">≈ 5.5 s: reply complete</text>
-<text x="578" y="96" font-size="12" font-weight="600" fill="#4338ca" text-anchor="start">Prefill: one long step.</text>
-<text x="578" y="114" font-size="12" font-weight="600" fill="#047857" text-anchor="start">Decode: many short steps.</text>
-<text x="380" y="224" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" font-style="italic">Illustrative numbers for a 200-token reply. Not to scale.</text>
+{{< simulation title="Wall-clock view of one request: one long prefill step, then many short decode steps" >}}
+<svg class="dg" viewBox="0 0 760 236" role="img" aria-label="Timeline of one request. A long prefill bar ends at about 0.5 seconds, when the first token appears, followed by 199 short decode steps ending at about 5.5 seconds." xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="pd4" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path class="ah" d="M 0 0 L 10 5 L 0 10 z"/></marker>
+</defs>
+<line x1="40" y1="170" x2="744" y2="170" class="l" stroke-width="1.5" marker-end="url(#pd4)"/>
+<rect x="40" y="70" width="200" height="100" rx="6" class="s-pre" stroke-width="1"/>
+<text x="140" y="112" class="t-on-pre" font-size="17" font-weight="700" text-anchor="middle">PREFILL</text>
+<text x="140" y="134" class="t-on-pre" font-size="12" font-weight="400" text-anchor="middle">2,000 prompt tokens</text>
+<text x="140" y="150" class="t-on-pre" font-size="12" font-weight="400" text-anchor="middle">in one pass</text>
+<rect x="250" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="270" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="290" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="310" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="330" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="350" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="370" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="390" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="410" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="430" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="500" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<rect x="520" y="130" width="14" height="40" rx="3" class="b-dec" stroke-width="1.2"/>
+<text x="470" y="160" class="t-muted" font-size="18" font-weight="700" text-anchor="middle">…</text>
+<path d="M 250 124 L 250 118 L 534 118 L 534 124" class="l-dec" stroke-width="1.5"/>
+<text x="392" y="108" class="t-decs" font-size="13" font-weight="700" text-anchor="middle">DECODE: 199 steps × ≈ 25 ms ≈ 5 s</text>
+<line x1="240" y1="40" x2="240" y2="170" class="l" stroke-width="1.2" stroke-dasharray="3 3"/>
+<circle cx="240" cy="170" r="5" class="b-out" stroke-width="2"/>
+<text x="246" y="52" font-size="12" font-weight="700" text-anchor="start">TTFT ≈ 0.5 s: the first token appears</text>
+<line x1="560" y1="100" x2="560" y2="170" class="l" stroke-width="1.2" stroke-dasharray="3 3"/>
+<circle cx="560" cy="170" r="5" class="b-out" stroke-width="2"/>
+<text x="40" y="192" class="t-muted" font-size="12" font-weight="400" text-anchor="middle">t = 0</text>
+<text x="240" y="192" class="t-muted" font-size="12" font-weight="400" text-anchor="middle">0.5 s</text>
+<text x="560" y="192" font-size="12" font-weight="600" text-anchor="middle">≈ 5.5 s: reply complete</text>
+<rect x="546" y="38" width="14" height="14" rx="3" class="s-pre" stroke-width="1"/>
+<text x="566" y="49" class="t-pres" font-size="12" font-weight="600" text-anchor="start">Prefill: one long step.</text>
+<rect x="546" y="60" width="14" height="14" rx="3" class="b-dec" stroke-width="1.2"/>
+<text x="566" y="71" class="t-decs" font-size="12" font-weight="600" text-anchor="start">Decode: many short steps.</text>
+<text x="380" y="224" class="t-muted" font-size="12" font-weight="400" text-anchor="middle" font-style="italic">Illustrative numbers for a 200-token reply. Not to scale.</text>
 </svg>
 {{< /simulation >}}
 
@@ -308,46 +368,57 @@ In this diagram:
 
 ## Side by side
 
-{{< simulation title="Prefill vs decode: same model, different shape of work">}}
-<svg viewBox="0 0 760 336" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block; font-family: ui-sans-serif, system-ui, sans-serif;">
-<defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
-<rect width="760" height="336" rx="10" fill="none"/>
-<rect x="20" y="16" width="350" height="36" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/>
-<text x="195" y="40" font-size="14" font-weight="700" fill="#4338ca" text-anchor="middle">PREFILL: whole prompt, in parallel</text>
-<rect x="390" y="16" width="350" height="36" rx="6" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
-<text x="565" y="40" font-size="14" font-weight="700" fill="#047857" text-anchor="middle">DECODE: one token per step</text>
-<rect x="40" y="84" width="70" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="75.0" y="105.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">The</text>
-<line x1="75" y1="120" x2="195" y2="158" stroke="#4f46e5" stroke-width="2" marker-end="url(#m4)"/>
-<rect x="116" y="84" width="70" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="151.0" y="105.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">quick</text>
-<line x1="151" y1="120" x2="195" y2="158" stroke="#4f46e5" stroke-width="2" marker-end="url(#m4)"/>
-<rect x="192" y="84" width="70" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="227.0" y="105.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">brown</text>
-<line x1="227" y1="120" x2="195" y2="158" stroke="#4f46e5" stroke-width="2" marker-end="url(#m4)"/>
-<rect x="268" y="84" width="70" height="34" rx="6" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.5"/><text x="303.0" y="105.5" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">fox</text>
-<line x1="303" y1="120" x2="195" y2="158" stroke="#4f46e5" stroke-width="2" marker-end="url(#m4)"/>
-<text x="40" y="76" font-size="11" font-weight="400" fill="#64748b" text-anchor="start">input</text>
-<rect x="60" y="160" width="270" height="56" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="2"/><text x="195.0" y="193.2" font-size="15" font-weight="600" fill="#1f2937" text-anchor="middle">Transformer</text>
-<text x="195" y="207" font-size="12" font-weight="400" fill="#475569" text-anchor="middle">4 tokens, one batched pass</text>
-<line x1="160" y1="216" x2="120" y2="246" stroke="#475569" stroke-width="1.5" marker-end="url(#m4)"/>
-<line x1="230" y1="216" x2="280" y2="246" stroke="#475569" stroke-width="1.5" marker-end="url(#m4)"/>
-<rect x="30" y="248" width="166" height="40" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="113.0" y="272.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">writes 4 cache entries</text>
-<rect x="210" y="248" width="140" height="40" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="280.0" y="272.2" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">predicts “jumps”</text>
-<text x="195" y="316" font-size="13" font-weight="700" fill="#4338ca" text-anchor="middle" font-style="italic">limited by compute</text>
-<rect x="410" y="84" width="52" height="34" rx="6" fill="#f1f5f9" stroke="#059669" stroke-width="1.5"/><text x="436.0" y="104.8" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">The</text>
-<rect x="466" y="84" width="52" height="34" rx="6" fill="#f1f5f9" stroke="#059669" stroke-width="1.5"/><text x="492.0" y="104.8" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">quick</text>
-<rect x="522" y="84" width="52" height="34" rx="6" fill="#f1f5f9" stroke="#059669" stroke-width="1.5"/><text x="548.0" y="104.8" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">brown</text>
-<rect x="578" y="84" width="52" height="34" rx="6" fill="#f1f5f9" stroke="#059669" stroke-width="1.5"/><text x="604.0" y="104.8" font-size="11" font-weight="600" fill="#475569" text-anchor="middle">fox</text>
-<rect x="644" y="84" width="66" height="34" rx="6" fill="#6ee7b7" stroke="#059669" stroke-width="2.5"/><text x="677.0" y="105.5" font-size="13" font-weight="700" fill="#064e3b" text-anchor="middle">jumps</text>
-<text x="410" y="76" font-size="11" font-weight="400" fill="#64748b" text-anchor="start">read from the cache</text>
-<text x="710" y="76" font-size="11" font-weight="400" fill="#64748b" text-anchor="end">new input</text>
-<line x1="520" y1="120" x2="540" y2="158" stroke="#059669" stroke-width="2" marker-end="url(#m4)"/>
-<line x1="677" y1="120" x2="620" y2="158" stroke="#059669" stroke-width="2" marker-end="url(#m4)"/>
-<rect x="430" y="160" width="270" height="56" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="2"/><text x="565.0" y="193.2" font-size="15" font-weight="600" fill="#1f2937" text-anchor="middle">Transformer</text>
-<text x="565" y="207" font-size="12" font-weight="400" fill="#475569" text-anchor="middle">1 new token, reads the cache</text>
-<line x1="530" y1="216" x2="500" y2="246" stroke="#475569" stroke-width="1.5" marker-end="url(#m4)"/>
-<line x1="600" y1="216" x2="650" y2="246" stroke="#475569" stroke-width="1.5" marker-end="url(#m4)"/>
-<rect x="410" y="248" width="150" height="40" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="485.0" y="272.2" font-size="12" font-weight="600" fill="#1f2937" text-anchor="middle">adds 1 cache entry</text>
-<rect x="580" y="248" width="140" height="40" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="650.0" y="272.2" font-size="12" font-weight="700" fill="#1f2937" text-anchor="middle">predicts “over”</text>
-<text x="565" y="316" font-size="13" font-weight="700" fill="#047857" text-anchor="middle" font-style="italic">limited by memory bandwidth</text>
+{{< simulation title="Prefill vs decode: same model, different shape of work" >}}
+<svg class="dg" viewBox="0 0 760 332" role="img" aria-label="Prefill sends all four prompt tokens through the transformer in one batched pass, writing four cache entries and predicting jumps. Decode sends only jumps through, reads the four cached entries, adds one entry and predicts over." xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="pd5" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path class="ah" d="M 0 0 L 10 5 L 0 10 z"/></marker>
+<marker id="pd5p" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path class="ah-pre" d="M 0 0 L 10 5 L 0 10 z"/></marker>
+<marker id="pd5d" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path class="ah-dec" d="M 0 0 L 10 5 L 0 10 z"/></marker>
+</defs>
+<rect x="20" y="14" width="350" height="36" rx="6" class="b-pre" stroke-width="1.5"/>
+<text x="195" y="37" class="t-pre" font-size="14" font-weight="700" text-anchor="middle">PREFILL: whole prompt, in parallel</text>
+<rect x="390" y="14" width="350" height="36" rx="6" class="b-dec" stroke-width="1.5"/>
+<text x="565" y="37" class="t-dec" font-size="14" font-weight="700" text-anchor="middle">DECODE: one token per step</text>
+<text x="40" y="76" class="t-muted" font-size="11" font-weight="400" text-anchor="start">input: 4 new tokens</text>
+<rect x="40" y="84" width="70" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="75" y="105.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">The</text>
+<line x1="75" y1="120" x2="150" y2="158" class="l-pre" stroke-width="2" marker-end="url(#pd5p)"/>
+<rect x="116" y="84" width="70" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="151" y="105.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">quick</text>
+<line x1="151" y1="120" x2="180" y2="158" class="l-pre" stroke-width="2" marker-end="url(#pd5p)"/>
+<rect x="192" y="84" width="70" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="227" y="105.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">brown</text>
+<line x1="227" y1="120" x2="210" y2="158" class="l-pre" stroke-width="2" marker-end="url(#pd5p)"/>
+<rect x="268" y="84" width="70" height="34" rx="6" class="b-pre" stroke-width="1.5"/><text x="303" y="105.68" class="t-pre" font-size="13" font-weight="600" text-anchor="middle">fox</text>
+<line x1="303" y1="120" x2="240" y2="158" class="l-pre" stroke-width="2" marker-end="url(#pd5p)"/>
+<rect x="60" y="160" width="270" height="56" rx="6" class="b-op" stroke-width="2"/>
+<text x="195" y="186" font-size="15" font-weight="600" text-anchor="middle">Transformer</text>
+<text x="195" y="205" class="t-muted" font-size="12" font-weight="400" text-anchor="middle">4 tokens, one batched pass</text>
+<line x1="160" y1="216" x2="120" y2="246" class="l" stroke-width="1.5" marker-end="url(#pd5)"/>
+<line x1="230" y1="216" x2="280" y2="246" class="l" stroke-width="1.5" marker-end="url(#pd5)"/>
+<rect x="30" y="248" width="166" height="40" rx="6" class="b-tok" stroke-width="1.5"/><text x="113" y="272.32" font-size="12" font-weight="600" text-anchor="middle">writes 4 cache entries</text>
+<rect x="210" y="248" width="140" height="40" rx="6" class="b-out" stroke-width="1.5"/><text x="280" y="272.32" class="t-out" font-size="12" font-weight="700" text-anchor="middle">predicts “jumps”</text>
+<text x="195" y="316" class="t-pres" font-size="13" font-weight="700" text-anchor="middle" font-style="italic">limited by compute</text>
+<rect x="404" y="78" width="232" height="46" rx="8" class="b-panel" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="410" y="72" class="t-muted" font-size="11" font-weight="400" text-anchor="start">read from the cache</text>
+<text x="710" y="72" class="t-muted" font-size="11" font-weight="400" text-anchor="end">new input</text>
+<rect x="410" y="84" width="52" height="34" rx="6" class="b-tok" stroke-width="1.5"/>
+<text x="436" y="105" class="t-muted" font-size="11" font-weight="600" text-anchor="middle">The</text>
+<rect x="466" y="84" width="52" height="34" rx="6" class="b-tok" stroke-width="1.5"/>
+<text x="492" y="105" class="t-muted" font-size="11" font-weight="600" text-anchor="middle">quick</text>
+<rect x="522" y="84" width="52" height="34" rx="6" class="b-tok" stroke-width="1.5"/>
+<text x="548" y="105" class="t-muted" font-size="11" font-weight="600" text-anchor="middle">brown</text>
+<rect x="578" y="84" width="52" height="34" rx="6" class="b-tok" stroke-width="1.5"/>
+<text x="604" y="105" class="t-muted" font-size="11" font-weight="600" text-anchor="middle">fox</text>
+<rect x="644" y="84" width="66" height="34" rx="6" class="s-dec" stroke-width="2"/>
+<text x="677" y="105.5" class="t-on-dec" font-size="13" font-weight="700" text-anchor="middle">jumps</text>
+<line x1="520" y1="126" x2="540" y2="158" class="l" stroke-width="1.5" marker-end="url(#pd5)" stroke-dasharray="4 3"/>
+<line x1="677" y1="120" x2="620" y2="158" class="l-dec" stroke-width="2" marker-end="url(#pd5d)"/>
+<rect x="430" y="160" width="270" height="56" rx="6" class="b-op" stroke-width="2"/>
+<text x="565" y="186" font-size="15" font-weight="600" text-anchor="middle">Transformer</text>
+<text x="565" y="205" class="t-muted" font-size="12" font-weight="400" text-anchor="middle">1 new token, reads the cache</text>
+<line x1="530" y1="216" x2="500" y2="246" class="l" stroke-width="1.5" marker-end="url(#pd5)"/>
+<line x1="600" y1="216" x2="650" y2="246" class="l" stroke-width="1.5" marker-end="url(#pd5)"/>
+<rect x="410" y="248" width="150" height="40" rx="6" class="b-tok" stroke-width="1.5"/><text x="485" y="272.32" font-size="12" font-weight="600" text-anchor="middle">adds 1 cache entry</text>
+<rect x="580" y="248" width="140" height="40" rx="6" class="b-out" stroke-width="1.5"/><text x="650" y="272.32" class="t-out" font-size="12" font-weight="700" text-anchor="middle">predicts “over”</text>
+<text x="565" y="316" class="t-decs" font-size="13" font-weight="700" text-anchor="middle" font-style="italic">limited by memory bandwidth</text>
 </svg>
 {{< /simulation >}}
 

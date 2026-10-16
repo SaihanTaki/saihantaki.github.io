@@ -73,3 +73,115 @@ html.dark .simulation {
     );
   background-size: 24px 24px, 24px 24px;
 }
+
+/*
+ * Diagram palette
+ * Semantic colors for SVG diagrams and widgets inside a simulation. Each
+ * role has a stroke color, a tinted fill (-bg) and a text color (-ink):
+ *   q = query (blue), k = key (violet), v = value (amber),
+ *   new = just computed / predicted (teal), cache = read from cache (green),
+ *   redo = recomputed (rose), tok = plain input token (slate),
+ *   op = neutral operator box, mask = masked-out cell,
+ *   pre = prompt / prefill phase (indigo), dec = generated / decode phase
+ *   (emerald), out = token predicted this step (amber).
+ * Mark an <svg> with class="dg" and use the b-* (box), t-* (text),
+ * l-* (line) and ah-* (arrowhead) classes below instead of hex colors,
+ * so the same markup works in light and dark mode.
+ */
+.simulation {
+  --dg-ink: #1f2937;    --dg-muted: #64748b;  --dg-line: #475569;
+  --dg-faint: #cbd5e1;  --dg-w: #334155;      --dg-surface: #ffffff;
+  --dg-tok: #64748b;    --dg-tok-bg: #f1f5f9;  --dg-tok-ink: #1f2937;
+  --dg-op: #475569;     --dg-op-bg: #ffffff;
+  --dg-q: #2563eb;      --dg-q-bg: #dbeafe;    --dg-q-ink: #1e3a8a;
+  --dg-k: #7c3aed;      --dg-k-bg: #ede9fe;    --dg-k-ink: #4c1d95;
+  --dg-v: #d97706;      --dg-v-bg: #fef3c7;    --dg-v-ink: #78350f;
+  --dg-new: #0d9488;    --dg-new-bg: #ccfbf1;  --dg-new-ink: #134e4a;  --dg-on-new: #ffffff;
+  --dg-cache: #16a34a;  --dg-cache-bg: #dcfce7; --dg-cache-ink: #14532d;
+  --dg-redo: #e11d48;   --dg-redo-bg: #ffe4e6; --dg-redo-ink: #881337;
+  --dg-mask: #94a3b8;   --dg-mask-bg: #e2e8f0; --dg-mask-ink: #64748b;
+  --dg-pre: #4f46e5;    --dg-pre-bg: #e0e7ff;  --dg-pre-ink: #312e81;  --dg-on-pre: #ffffff;
+  --dg-dec: #059669;    --dg-dec-bg: #d1fae5;  --dg-dec-ink: #064e3b;  --dg-on-dec: #ffffff;
+  --dg-out: #d97706;    --dg-out-bg: #fef3c7;  --dg-out-ink: #78350f;
+}
+html.dark .simulation {
+  --dg-ink: #e5e7eb;    --dg-muted: #94a3b8;  --dg-line: #94a3b8;
+  --dg-faint: #475569;  --dg-w: #cbd5e1;      --dg-surface: #1f2937;
+  --dg-tok: #94a3b8;    --dg-tok-bg: rgba(148, 163, 184, 0.14); --dg-tok-ink: #e5e7eb;
+  --dg-op: #94a3b8;     --dg-op-bg: rgba(255, 255, 255, 0.04);
+  --dg-q: #60a5fa;      --dg-q-bg: rgba(96, 165, 250, 0.18);   --dg-q-ink: #bfdbfe;
+  --dg-k: #a78bfa;      --dg-k-bg: rgba(167, 139, 250, 0.18);  --dg-k-ink: #ddd6fe;
+  --dg-v: #fbbf24;      --dg-v-bg: rgba(251, 191, 36, 0.16);   --dg-v-ink: #fde68a;
+  --dg-new: #2dd4bf;    --dg-new-bg: rgba(45, 212, 191, 0.16); --dg-new-ink: #99f6e4; --dg-on-new: #042f2e;
+  --dg-cache: #4ade80;  --dg-cache-bg: rgba(74, 222, 128, 0.16); --dg-cache-ink: #bbf7d0;
+  --dg-redo: #fb7185;   --dg-redo-bg: rgba(251, 113, 133, 0.16); --dg-redo-ink: #fecdd3;
+  --dg-mask: #475569;   --dg-mask-bg: rgba(148, 163, 184, 0.08); --dg-mask-ink: #64748b;
+  --dg-pre: #818cf8;    --dg-pre-bg: rgba(129, 140, 248, 0.18); --dg-pre-ink: #c7d2fe; --dg-on-pre: #1e1b4b;
+  --dg-dec: #34d399;    --dg-dec-bg: rgba(52, 211, 153, 0.16);  --dg-dec-ink: #a7f3d0; --dg-on-dec: #022c22;
+  --dg-out: #fbbf24;    --dg-out-bg: rgba(251, 191, 36, 0.16);  --dg-out-ink: #fde68a;
+}
+
+/* Diagrams keep a readable minimum width and scroll sideways on phones
+ * (the canvas already has overflow-x: auto) instead of shrinking text. */
+.simulation svg.dg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.dg text { fill: var(--dg-ink); }
+.dg foreignObject > div {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.2;
+  color: var(--dg-ink);
+}
+
+.dg .b-tok   { fill: var(--dg-tok-bg);   stroke: var(--dg-tok); }
+.dg .b-op    { fill: var(--dg-op-bg);    stroke: var(--dg-op); }
+.dg .b-q     { fill: var(--dg-q-bg);     stroke: var(--dg-q); }
+.dg .b-k     { fill: var(--dg-k-bg);     stroke: var(--dg-k); }
+.dg .b-v     { fill: var(--dg-v-bg);     stroke: var(--dg-v); }
+.dg .b-new   { fill: var(--dg-new-bg);   stroke: var(--dg-new); }
+.dg .b-cache { fill: var(--dg-cache-bg); stroke: var(--dg-cache); }
+.dg .b-redo  { fill: var(--dg-redo-bg);  stroke: var(--dg-redo); }
+.dg .b-mask  { fill: var(--dg-mask-bg);  stroke: var(--dg-mask); }
+.dg .b-panel { fill: none; stroke: var(--dg-faint); }
+.dg .b-pre   { fill: var(--dg-pre-bg);   stroke: var(--dg-pre); }
+.dg .b-dec   { fill: var(--dg-dec-bg);   stroke: var(--dg-dec); }
+.dg .b-out   { fill: var(--dg-out-bg);   stroke: var(--dg-out); }
+.dg .s-pre   { fill: var(--dg-pre);      stroke: var(--dg-pre); }
+.dg .s-dec   { fill: var(--dg-dec);      stroke: var(--dg-dec); }
+
+.dg .t-muted { fill: var(--dg-muted);     color: var(--dg-muted); }
+.dg .t-q     { fill: var(--dg-q-ink);     color: var(--dg-q-ink); }
+.dg .t-k     { fill: var(--dg-k-ink);     color: var(--dg-k-ink); }
+.dg .t-v     { fill: var(--dg-v-ink);     color: var(--dg-v-ink); }
+.dg .t-new   { fill: var(--dg-new-ink);   color: var(--dg-new-ink); }
+.dg .t-mask  { fill: var(--dg-mask-ink);  color: var(--dg-mask-ink); }
+.dg .t-qs    { fill: var(--dg-q);         color: var(--dg-q); }
+.dg .t-ks    { fill: var(--dg-k);         color: var(--dg-k); }
+.dg .t-vs    { fill: var(--dg-v);         color: var(--dg-v); }
+.dg .t-pre   { fill: var(--dg-pre-ink);   color: var(--dg-pre-ink); }
+.dg .t-dec   { fill: var(--dg-dec-ink);   color: var(--dg-dec-ink); }
+.dg .t-out   { fill: var(--dg-out-ink);   color: var(--dg-out-ink); }
+.dg .t-pres  { fill: var(--dg-pre);       color: var(--dg-pre); }
+.dg .t-decs  { fill: var(--dg-dec);       color: var(--dg-dec); }
+.dg .t-on-pre { fill: var(--dg-on-pre); }
+.dg .t-on-dec { fill: var(--dg-on-dec); }
+
+.dg .l       { fill: none; stroke: var(--dg-line); }
+.dg .l-faint { fill: none; stroke: var(--dg-faint); }
+.dg .l-q     { fill: none; stroke: var(--dg-q); }
+.dg .l-v     { fill: none; stroke: var(--dg-v); }
+.dg .l-new   { fill: none; stroke: var(--dg-new); }
+.dg .l-pre   { fill: none; stroke: var(--dg-pre); }
+.dg .l-dec   { fill: none; stroke: var(--dg-dec); }
+.dg .l-out   { fill: none; stroke: var(--dg-out); }
+.dg .ah      { fill: var(--dg-line); }
+.dg .ah-q    { fill: var(--dg-q); }
+.dg .ah-new  { fill: var(--dg-new); }
+.dg .ah-pre  { fill: var(--dg-pre); }
+.dg .ah-dec  { fill: var(--dg-dec); }
+.dg .ah-out  { fill: var(--dg-out); }
+.dg .f-faint { fill: var(--dg-faint); }
+.dg .f-w     { fill: var(--dg-w); }
