@@ -1,6 +1,60 @@
 .main-menu img.logo { height: 24px; width: 24px; }
 
 /*
+ * Typography
+ * Inter for text, JetBrains Mono for code (loaded in
+ * layouts/partials/extend-head.html). KaTeX keeps its own math fonts.
+ */
+html, body, .font-sans {
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+code, kbd, pre, samp {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.prose :where(code):not(:where(pre *)) { font-size: 0.875em; }
+.prose :where(h1, h2, h3) { letter-spacing: -0.015em; }
+
+/*
+ * Night mode palette
+ * Blowfish builds every color from these RGB variables, and dark mode reads
+ * the same scale through dark: utilities, so overriding them under html.dark
+ * changes only night mode. Page background is neutral-800, main text is
+ * neutral, prose body is neutral-300 and links are primary-400.
+ */
+html.dark {
+  --color-neutral: 236, 239, 244;
+  --color-neutral-50: 244, 246, 250;
+  --color-neutral-100: 230, 234, 241;
+  --color-neutral-200: 214, 219, 228;
+  --color-neutral-300: 196, 202, 213;
+  --color-neutral-400: 152, 160, 175;
+  --color-neutral-500: 115, 123, 140;
+  --color-neutral-600: 74, 81, 96;
+  --color-neutral-700: 40, 45, 56;
+  --color-neutral-800: 20, 23, 30;
+  --color-neutral-900: 13, 15, 20;
+  /* Sky: links and accents read as links again on the dark ground. */
+  --color-primary-50: 240, 249, 255;
+  --color-primary-100: 224, 242, 254;
+  --color-primary-200: 186, 230, 253;
+  --color-primary-300: 125, 211, 252;
+  --color-primary-400: 56, 189, 248;
+  --color-primary-500: 14, 165, 233;
+  --color-primary-600: 2, 132, 199;
+  --color-primary-700: 3, 105, 161;
+  --color-primary-800: 7, 89, 133;
+  --color-primary-900: 12, 74, 110;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+html.dark .prose {
+  --tw-prose-invert-code: rgb(252, 211, 77);
+  --tw-prose-invert-pre-bg: rgb(var(--color-neutral-900));
+  --tw-prose-invert-links: rgb(var(--color-primary-300));
+}
+html.dark ::selection { background: rgba(56, 189, 248, 0.35); }
+
+/*
  * html-content component
  * Companion styles for the html-content shortcode.
  * Most styling is via Tailwind utilities applied in the shortcode template.
@@ -127,11 +181,11 @@ html.dark .simulation {
   display: block;
   width: 100%;
   min-width: 560px;
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 .dg text { fill: var(--dg-ink); }
 .dg foreignObject > div {
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
   line-height: 1.2;
   color: var(--dg-ink);
 }
