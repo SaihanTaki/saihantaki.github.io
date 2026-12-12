@@ -1,0 +1,24 @@
+{{/*
+  Shortcode: excalidraw
+  Embeds a raw .excalidraw file inside a markdown post or note.
+
+    {{< excalidraw src="diagram.excalidraw" title="Attention flow" >}}
+
+  src resolves against the page bundle first, then site assets, then is used as an absolute path.
+*/}}
+{{- $src := .Get "src" -}}
+{{- $url := "" -}}
+{{- with .Page.Resources.GetMatch $src -}}
+  {{- $url = .RelPermalink -}}
+{{- else -}}
+  {{- with resources.Get $src -}}
+    {{- $url = .RelPermalink -}}
+  {{- else -}}
+    {{- if strings.HasPrefix $src "/" -}}{{- $url = $src -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if $url -}}
+  {{- partial "excalidraw.html" (dict "src" $url "title" (.Get "title") "download" (path.Base $src)) -}}
+{{- else -}}
+  {{- errorf "excalidraw shortcode: could not resolve %q in %s" $src .Position -}}
+{{- end -}}

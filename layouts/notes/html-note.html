@@ -1,0 +1,44 @@
+{{/*
+  Layout for raw .html notes (created by content/en/notes/_content.gotmpl).
+  The file is served as-is and shown in a same-origin iframe spanning the full
+  content width; its height follows the document so the page scrolls normally.
+*/}}
+{{ define "main" }}
+  <article>
+    {{ partial "notes/header.html" . }}
+    {{ with .Parent.Resources.Get .Params.noteSource }}
+      <iframe
+        class="note-html block w-full border-0"
+        src="{{ .RelPermalink }}"
+        title="{{ $.Title }}"
+        style="height: 80vh; color-scheme: normal;"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+      <noscript><p><a href="{{ .RelPermalink }}">Open this note</a></p></noscript>
+    {{ end }}
+    <footer class="pt-8 max-w-prose print:hidden">
+      {{ partial "article-pagination.html" . }}
+    </footer>
+  </article>
+  <script>
+    (() => {
+      const frame = document.querySelector("iframe.note-html");
+      if (!frame) return;
+      const fit = () => {
+        const doc = frame.contentDocument;
+        if (!doc || !doc.documentElement) return;
+        // The <html> box height is the content height; scrollHeight would never shrink below the frame.
+        const h = Math.ceil(doc.documentElement.getBoundingClientRect().height);
+        if (h) frame.style.height = h + "px";
+      };
+      const attach = () => {
+        fit();
+        const doc = frame.contentDocument;
+        if (doc && "ResizeObserver" in window) new ResizeObserver(fit).observe(doc.documentElement);
+      };
+      // The frame can finish loading before this script runs (cached, same origin).
+      frame.addEventListener("load", attach);
+      const doc = frame.contentDocument;
+      if (doc && doc.readyState === "complete" && doc.URL !== "about:blank") attach();
+    })();
+  </script>
+{{ end }}

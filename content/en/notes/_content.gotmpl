@@ -1,0 +1,73 @@
+{{/*
+  Content adapter: turns raw files dropped into content/en/notes/ into note pages.
+
+    *.html        -> full-width HTML note (rendered in an auto-sizing iframe)
+    *.excalidraw  -> Excalidraw drawing (rendered client-side from the raw scene)
+
+  Markdown notes (*.md, page bundles) keep working as usual alongside these.
+
+  Metadata:
+    title   HTML: <title>. Excalidraw: the filename, humanized.
+    date    A "YYYY-MM-DD-" filename prefix (also dropped from the URL),
+            else HTML <meta name="date" content="YYYY-MM-DD">,
+            else the file's modification time.
+    summary HTML only: <meta name="description" content="...">.
+    tags    HTML only: <meta name="keywords" content="a, b">.
+*/}}
+{{- $dir := "content/en/notes" -}}
+{{- range os.ReadDir $dir -}}
+  {{- if .IsDir -}}{{- continue -}}{{- end -}}
+  {{- $file := .Name -}}
+  {{- $ext := path.Ext $file -}}
+  {{- if not (in (slice ".html" ".excalidraw") $ext) -}}{{- continue -}}{{- end -}}
+
+  {{- $base := strings.TrimSuffix $ext $file -}}
+  {{- $raw := os.ReadFile (path.Join $dir $file) -}}
+
+  {{/* Slug and date from an optional YYYY-MM-DD- prefix */}}
+  {{- $slug := $base -}}
+  {{- $date := "" -}}
+  {{- with findRESubmatch `^(\d{4}-\d{2}-\d{2})-(.+)$` $base 1 -}}
+    {{- $date = time.AsTime (index . 0 1) -}}
+    {{- $slug = index . 0 2 -}}
+  {{- end -}}
+
+  {{- $title := $slug | humanize | title -}}
+  {{- $summary := "" -}}
+  {{- $tags := slice -}}
+  {{- $kind := "excalidraw" -}}
+
+  {{- if eq $ext ".html" -}}
+    {{- $kind = "html" -}}
+    {{- with findRESubmatch `(?is)<title[^>]*>(.*?)</title>` $raw 1 -}}
+      {{- with index . 0 1 | htmlUnescape | strings.TrimSpace -}}{{- $title = . -}}{{- end -}}
+    {{- end -}}
+    {{- if not $date -}}
+      {{- with findRESubmatch `(?is)<meta\s+name=["']date["']\s+content=["']([^"']+)["']` $raw 1 -}}
+        {{- $date = time.AsTime (index . 0 1) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with findRESubmatch `(?is)<meta\s+name=["']description["']\s+content=["']([^"']*)["']` $raw 1 -}}
+      {{- $summary = index . 0 1 | htmlUnescape -}}
+    {{- end -}}
+    {{- with findRESubmatch `(?is)<meta\s+name=["']keywords["']\s+content=["']([^"']*)["']` $raw 1 -}}
+      {{- range split (index . 0 1) "," -}}
+        {{- with strings.TrimSpace . -}}{{- $tags = $tags | append . -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- if not $date -}}{{- $date = (os.Stat (path.Join $dir $file)).ModTime -}}{{- end -}}
+
+  {{- $page := dict
+    "path" $slug
+    "title" $title
+    "dates" (dict "date" $date)
+    "summary" $summary
+    "layout" (printf "%s-note" $kind)
+    "params" (dict "noteKind" $kind "noteSource" $file "tags" $tags)
+    "content" (dict "mediaType" "text/markdown" "value" "")
+  -}}
+  {{- $.AddPage $page -}}
+
+{{- end -}}

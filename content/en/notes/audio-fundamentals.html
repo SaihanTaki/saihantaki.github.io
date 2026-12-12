@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio fundamentals for speech AI</title>
+<meta name="claude:search" content="A beginner's step-by-step tutorial on digital audio for speech AI, in 15 short steps from what sound is to sample rate, bit depth, PCM, WAV files, codecs, spectrograms, the STFT, the mel scale and how a log-mel spectrogram is built stage by stage. Each step has a key idea, an everyday analogy, an interactive demo with sliders and sound, an optional deeper section and a quick quiz. Deep green and white pages with coral accents, light and dark themes, a course outline with progress ticks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1613);
+--panel:light-dark(#f2f7f4,#12221e);
+--ink:light-dark(#10201c,#e6efeb);
+--muted:light-dark(#4b5d58,#9db1ab);
+--line:light-dark(#d5e1dc,#25403a);
+--field:light-dark(#00463c,#00352d);
+--lime:#e6f5c8;
+--sig:light-dark(#00796b,#7fd8c4);
+--sigbg:light-dark(#e3f3ee,#0f2d27);
+--acc:light-dark(#d5452f,#ff8a78);
+--accbg:light-dark(#fff0ec,#2e1a15);
+--gold:light-dark(#a86a00,#f2c14e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:20px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5.2vw,52px);letter-spacing:-.02em}
+h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.01em;margin:4px 0 16px}
+h3{font-size:19px;margin:0 0 8px}
+p{margin:0 0 14px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}
+td.mono{font-size:inherit}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer;font-weight:500;font-size:16px}
+button:hover{border-color:var(--sig)}
+button.on{background:var(--sig);color:var(--bg);border-color:var(--sig)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;font-size:16px}
+input[type=range]{width:100%;accent-color:var(--sig);min-height:44px}
+label{display:block;font-size:15px;color:var(--muted);font-weight:500}
+label b{color:var(--ink);font-weight:600}
+
+header{background:var(--field);color:#fff}
+header .in{max-width:1240px;margin:0 auto;padding:52px 20px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px;align-items:center}
+header .lede{font-size:19px;color:var(--lime);max-width:32em;margin-top:18px}
+header .meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0 24px;font-size:15px;color:#d7e9e2}
+header a.go{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:12px;background:#ff6f59;color:#1b0a06;font-weight:600;text-decoration:none}
+header a.go:hover{background:#ff8a78}
+.stage{background:#00352d;border-radius:16px;padding:12px;border:1px solid rgba(255,255,255,.15)}
+.stage canvas{width:100%;height:300px;display:block}
+
+.layout{max-width:1240px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:48px}
+aside{position:sticky;top:0;align-self:start;max-height:100vh;overflow-y:auto;padding:28px 0}
+aside .prog{font-size:14px;color:var(--muted);margin-bottom:6px}
+aside .pbar{height:6px;background:var(--line);border-radius:3px;margin-bottom:18px}
+aside .pbar i{display:block;height:100%;background:var(--sig);border-radius:3px;width:0;transition:width .3s}
+aside h4{font:600 14px Inter,sans-serif;color:var(--muted);margin:16px 0 4px}
+aside ol{list-style:none;padding:0;margin:0}
+aside a{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px;line-height:1.3;min-height:36px}
+aside a:hover{background:var(--panel)}
+aside a.cur{background:var(--sigbg);font-weight:600}
+aside a .n{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:13px;color:var(--muted)}
+aside a.done .n{background:var(--sig);border-color:var(--sig);color:var(--bg)}
+aside .tools{display:flex;gap:8px;margin-top:20px}
+aside .tools button{font-size:14px;min-height:40px;padding:0 12px}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr);gap:0}
+aside{position:static;max-height:none;padding:20px 0 0}
+aside .parts{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+aside h4{display:none}aside ol{display:contents}aside li{flex:none}aside a{flex:none;border:1px solid var(--line)}aside a .t{white-space:nowrap}}
+
+main{padding-bottom:40px}
+.part{margin:56px 0 0;padding:20px 24px;border-radius:14px;background:var(--field);color:#fff}
+.part span{color:var(--lime);font-size:15px}
+.part h2{margin:2px 0 4px;font-size:clamp(24px,3vw,30px)}
+.part p{margin:0;color:#d7e9e2;font-size:16px}
+.step{padding:48px 0 40px;border-bottom:1px solid var(--line)}
+.step:last-of-type{border:0}
+.kick{font-size:15px;font-weight:600;color:var(--sig);margin:0}
+.prose{max-width:44em}
+.key{background:var(--sigbg);border-radius:12px;padding:16px 20px;margin:0 0 22px;font-size:18px;max-width:44em}
+.key b{display:block;font-size:14px;color:var(--sig);margin-bottom:2px}
+.ana{border:1px dashed var(--line);border-radius:12px;padding:14px 18px;margin:18px 0;max-width:44em;color:var(--muted)}
+.ana b{color:var(--ink)}
+.try{background:var(--panel);border-radius:16px;padding:22px;margin:24px 0}
+.try > h3{display:flex;gap:10px;align-items:center}
+.try > h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--acc)}
+ol.tasks{margin:0 0 16px;padding-left:22px;max-width:44em}
+ol.tasks li{margin:4px 0}
+.try select,.try input[type=number]{background:var(--bg)}
+canvas.plot{width:100%;height:240px;display:block;background:var(--bg);border-radius:12px;border:1px solid var(--line)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 20px;margin:14px 0}
+.ctl select,.ctl input,.ctl button{width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+.stat{border-top:2px solid var(--line);padding-top:6px}
+.stat span{display:block;font-size:14px;color:var(--muted)}
+.stat b{font-family:"Inter Tight",sans-serif;font-size:24px;line-height:1.15}
+.stat.hot{border-color:var(--acc)}.stat.hot b{color:var(--acc)}
+.cap{font-size:15px;color:var(--muted);margin:8px 0 0}
+.nums{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;overflow-wrap:anywhere}
+.chain{list-style:none;padding:0;margin:18px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chain li{background:var(--panel);border-radius:10px;padding:8px 12px;font-size:15px;line-height:1.3}
+.chain li small{display:block;color:var(--muted);font-size:13px}
+.chain li.arr{background:none;padding:0;color:var(--muted)}
+.chain li.end{background:var(--sig);color:var(--bg);font-weight:600}
+details{border:1px solid var(--line);border-radius:12px;margin:20px 0;max-width:52em}
+summary{cursor:pointer;padding:12px 18px;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px}
+summary::marker{color:var(--sig)}
+details > div{padding:0 18px 16px}
+details[open] summary{border-bottom:1px solid var(--line);margin-bottom:14px}
+ul.dots{padding-left:20px;margin:8px 0}ul.dots li{margin:5px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+th{text-align:start;font-size:14px;color:var(--muted);font-weight:600;border-bottom:2px solid var(--line);padding:8px 10px}
+td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
+td:first-child{font-weight:600}
+.bar{position:relative;height:8px;background:var(--line);border-radius:4px;margin-top:6px}
+.bar i{position:absolute;top:0;bottom:0;background:var(--sig);border-radius:4px}
+.callout{border:1px solid color-mix(in srgb,var(--acc) 45%,transparent);background:var(--accbg);padding:14px 18px;border-radius:12px;margin:18px 0;max-width:52em}
+.bytes{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.byte{font-family:"JetBrains Mono",monospace;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 10px;text-align:center}
+.byte small{display:block;font-family:Inter,sans-serif;font-size:13px;color:var(--muted)}
+.byte.lo{border-color:var(--acc)}
+.frames{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.frames span{font-family:"JetBrains Mono",monospace;font-size:14px;padding:6px 10px;border-radius:6px}
+.frames .L{background:color-mix(in srgb,var(--sig) 22%,transparent)}
+.frames .R{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+.frames .gap{padding:6px 2px}
+.hdr{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.fld{border:1px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;background:var(--bg);text-align:start;min-height:44px}
+.fld .hx{display:flex;gap:3px}
+.fld .hx span{font-family:"JetBrains Mono",monospace;font-size:13px;padding:3px 5px;border-radius:4px}
+.fld small{display:block;font-size:13px;color:var(--muted);margin-top:4px;padding-inline:2px}
+.fld.riff .hx span{background:color-mix(in srgb,var(--gold) 20%,transparent)}
+.fld.fmt .hx span{background:color-mix(in srgb,var(--sig) 20%,transparent)}
+.fld.data .hx span{background:color-mix(in srgb,var(--acc) 20%,transparent)}
+.fld.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.info{background:var(--bg);border-radius:12px;padding:14px 18px}
+.specbox canvas{width:100%;height:320px;display:block;border-radius:12px;background:#000}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--muted);font-size:15px;margin-top:12px;cursor:pointer}
+.drop.over{border-color:var(--sig);color:var(--ink)}
+.meter{display:grid;grid-template-columns:4.5em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:8px 0}
+.meter .bar{height:14px;margin:0}
+.meter .bar i{left:0}
+.scale{position:relative;height:60px;margin:26px 8px 8px;border-top:2px solid var(--line)}
+.scale span{position:absolute;top:-7px;transform:translateX(-50%);font-size:14px;text-align:center;white-space:nowrap}
+.scale span::before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:var(--sig);margin:0 auto 4px}
+.proc{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px 28px;margin-top:10px}
+.proc div{border-top:2px solid var(--line);padding-top:10px}
+.proc p{color:var(--muted);margin:0;font-size:15px}
+.proc em{display:block;font-style:normal;font-size:14px;color:var(--sig);font-weight:600;margin-bottom:2px}
+.code{position:relative;margin-bottom:16px}
+.code pre{background:#0d1a17;color:#dcebe5;border-radius:12px;padding:16px;margin:0;font-size:13.5px;line-height:1.6}
+.code pre .c{color:#8fb5a9}
+.code button{position:absolute;top:8px;right:8px;background:#1d302b;color:#dcebe5;border-color:#33504a;min-height:36px;padding:0 12px;font-size:14px}
+.quiz{border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:24px 0 0;max-width:52em}
+.quiz p.q{font-weight:600;margin-bottom:10px}
+.quiz p.q::before{content:"Check yourself";display:block;font-size:14px;color:var(--muted);font-weight:500}
+.quiz .opts{display:grid;gap:8px}
+.quiz .opts button{text-align:start;padding:10px 14px;height:auto;line-height:1.4}
+.quiz .opts button.right{background:var(--sigbg);border-color:var(--sig);font-weight:600}
+.quiz .opts button.wrong{background:var(--accbg);border-color:var(--acc)}
+.quiz .fb{margin:12px 0 0;font-size:16px}
+.quiz .fb:empty{display:none}
+a.next{display:inline-flex;align-items:center;gap:8px;margin-top:24px;min-height:48px;padding:0 20px;border-radius:12px;background:var(--sig);color:var(--bg);font-weight:600;text-decoration:none}
+a.next:hover{filter:brightness(1.08)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}header .in{grid-template-columns:minmax(0,1fr)}.stage canvas{height:220px}}
+.stg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:18px 0}
+.stg div{background:var(--panel);border-radius:12px;padding:14px 16px}
+.stg h3 small{display:block;font:600 14px Inter,sans-serif;color:var(--sig);margin-bottom:4px}
+.stg .shape{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--muted)}
+.stg p{font-size:15px;margin:6px 0 0;color:var(--muted)}
+.sz{display:grid;grid-template-columns:11em minmax(0,1fr) 6em;gap:12px;align-items:center;font-size:15px;margin:8px 0;max-width:52em}
+.sz small{color:var(--muted);font-size:13px}.sz .bar{height:14px;margin:0}.sz .bar i{left:0}
+.finish{background:var(--field);color:#fff;border-radius:16px;padding:28px;margin-top:40px}
+.finish p{color:#d7e9e2;margin:8px 0 0}
+footer{padding:28px 20px 40px;color:var(--muted);font-size:14px;max-width:1240px;margin:0 auto}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-weight:500}.stack td:empty{display:none}.try{padding:16px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header><div class="in">
+<div>
+<h1>Audio fundamentals, step by step</h1>
+<p class="lede">A beginner's tutorial for speech AI. Start with what sound actually is and finish reading the spectrograms that TTS and ASR models use.</p>
+<div class="meta"><span>15 short steps in 4 parts</span><span>About 45 minutes</span><span>No maths or audio background needed</span></div>
+<a class="go" href="#s1">Start with step 1</a>
+</div>
+<div class="stage"><canvas id="hero" aria-label="A sound wave becomes samples, then a list of numbers"></canvas></div>
+</div></header>
+
+<div class="layout">
+<aside aria-label="Course outline">
+<div class="prog" id="prog-t">0 of 15 steps done</div>
+<div class="pbar"><i id="prog-b"></i></div>
+<div class="parts" id="toc"></div>
+<div class="tools"><button id="theme" aria-label="Switch colour theme">Theme: Auto</button><button id="reset">Reset progress</button></div>
+</aside>
+
+<main>
+
+<!-- PART 1 -->
+<div class="part"><span>Part 1</span><h2>Sound and how a computer captures it</h2><p>What sound is, and the two choices that decide the quality of a recording.</p></div>
+
+<section class="step" id="s1">
+<p class="kick">Step 1</p>
+<h2>What is sound?</h2>
+<div class="key"><b>Key idea</b>Sound is air pressure wiggling back and forth. How fast it wiggles is the pitch; how big the wiggle is, the loudness.</div>
+<div class="prose">
+<p>When you speak, your vocal folds vibrate and push on the air around them. That creates tiny zones of slightly higher and slightly lower air pressure that travel outwards until they reach someone's ear.</p>
+<p>If you draw the air pressure at one spot over time, you get a <b>wave</b>. Two numbers describe a simple wave:</p>
+<ul class="dots">
+<li><b>Frequency</b>: how many times per second it wiggles, measured in hertz (Hz). 100 Hz means 100 wiggles a second. Higher frequency sounds higher-pitched. People hear roughly 20 Hz to 20,000 Hz.</li>
+<li><b>Amplitude</b>: how far the pressure swings. Bigger swing, louder sound.</li>
+</ul>
+</div>
+<div class="ana"><b>Think of it like</b> ripples on a pond. Drop a stone and rings spread out. Ripples close together are a high frequency; tall ripples are a large amplitude.</div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>Press <b>Play</b> to hear the wave.</li><li>Drag <b>frequency</b> to the right: the waves squeeze together and the pitch goes up.</li><li>Drag <b>amplitude</b> down: the wave gets flatter and quieter.</li></ol>
+<canvas class="plot" id="w1" aria-label="A sine wave"></canvas>
+<div class="ctl">
+<div><label for="w1-f">Frequency: <b id="w1-f-v"></b></label><input type="range" id="w1-f" min="100" max="1500" step="10" value="300"></div>
+<div><label for="w1-a">Amplitude: <b id="w1-a-v"></b></label><input type="range" id="w1-a" min="0.05" max="1" step="0.05" value="0.8"></div>
+<div><label>&nbsp;</label><button id="w1-play">Play</button></div>
+</div>
+<p class="cap" id="w1-cap"></p>
+</div>
+<details><summary>Going deeper: phase</summary><div><p>A third property, <b>phase</b>, says where in its cycle a wave starts. Two identical waves with opposite phase cancel each other out — that is how noise-cancelling headphones work. Real voices are not single sine waves; step 9 shows what they are made of.</p></div></details>
+<div class="quiz" data-q="0"></div>
+<a class="next" href="#s2">Next: turning sound into numbers →</a>
+</section>
+
+<section class="step" id="s2">
+<p class="kick">Step 2</p>
+<h2>Turning sound into numbers</h2>
+<div class="key"><b>Key idea</b>A microphone turns air pressure into an electrical voltage. A converter then measures that voltage many times per second and writes each measurement down as a number.</div>
+<div class="prose">
+<p>Computers can only store numbers, so recording is really <i>measuring</i>. The part that does it is the <b>ADC</b> (analog-to-digital converter). Each single measurement is called a <b>sample</b>.</p>
+</div>
+<ol class="chain" aria-label="Recording chain">
+<li>Sound wave<small>air pressure</small></li><li class="arr">→</li><li>Microphone<small>pressure → voltage</small></li><li class="arr">→</li><li>ADC<small>measure + round</small></li><li class="arr">→</li><li>Samples<small>0, 1203, 2380…</small></li><li class="arr">→</li><li class="end">File or stream</li>
+</ol>
+<div class="ana"><b>Think of it like</b> a flip-book. A video is many still photos shown quickly; digital audio is many pressure snapshots taken quickly. Playback runs backwards: numbers → DAC (digital-to-analog converter) → speaker.</div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>Each red dot is one sample; the numbers below are what actually gets stored.</li><li>Lower <b>samples per wiggle</b> to 4: the dots barely follow the wave.</li><li>Raise it to 30: the dots trace the wave closely.</li></ol>
+<canvas class="plot" id="w2" aria-label="Wave with sample dots"></canvas>
+<div class="ctl"><div><label for="w2-n">Samples per wiggle: <b id="w2-n-v"></b></label><input type="range" id="w2-n" min="3" max="32" value="10"></div></div>
+<div class="nums" id="w2-nums"></div>
+</div>
+<p class="prose">Two settings decide how good that list of numbers is: <b>how often</b> you measure (sample rate, step 3) and <b>how precisely</b> you write each measurement down (bit depth, step 4).</p>
+<div class="quiz" data-q="1"></div>
+<a class="next" href="#s3">Next: sample rate →</a>
+</section>
+
+<section class="step" id="s3">
+<p class="kick">Step 3</p>
+<h2>Sample rate: how often you measure</h2>
+<div class="key"><b>Key idea</b>Sample rate is the number of samples per second. A sample rate can only capture frequencies up to half its own value.</div>
+<div class="prose">
+<p>A sample rate of 16,000 Hz (written 16 kHz) means 16,000 numbers for every second of audio. More samples per second means faster wiggles, so higher frequencies, can be captured.</p>
+<p>The hard limit is called the <b>Nyquist rule</b>: you can only capture frequencies up to <b>sample rate ÷ 2</b>. At 16 kHz that is 8 kHz — luckily, most of what makes speech understandable sits below 8 kHz.</p>
+</div>
+<div class="ana"><b>Think of it like</b> car wheels in old films that seem to spin backwards. The camera takes too few photos per second to follow the fast spokes, so you see a fake, slower motion. Audio does the same thing; it is called <b>aliasing</b>.</div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>With 16 kHz and a 3,000 Hz tone, the dots follow the real wave and the result matches.</li><li>Drag the tone above <b>8,000 Hz</b>. The thick line turns coral: the dots now describe a different, lower tone.</li><li>Press <b>Play real tone</b>, then <b>Play as sampled</b> to hear the fake tone.</li></ol>
+<canvas class="plot" id="alias" aria-label="Tone, its samples, and the wave the samples describe"></canvas>
+<p class="cap">Thin line: the real tone. Dots: the samples. Thick line: the wave those samples actually describe.</p>
+<div class="ctl">
+<div><label for="a-sr">Sample rate</label><select id="a-sr"><option value="8000">8 kHz</option><option value="16000" selected>16 kHz</option><option value="22050">22.05 kHz</option><option value="24000">24 kHz</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option></select></div>
+<div><label for="a-f">Tone frequency: <b id="a-f-v"></b></label><input type="range" id="a-f" min="100" max="22000" step="50" value="3000"></div>
+</div>
+<div class="stats" id="a-stats"></div>
+<div class="row"><button id="a-play1">Play real tone</button><button id="a-play2">Play as sampled</button></div>
+</div>
+<h3>Sample rates you will meet</h3>
+<table class="stack"><thead><tr><th>Rate</th><th>Captures up to</th><th>Typical use</th></tr></thead><tbody>
+<tr><td>8 kHz</td><td>4 kHz</td><td>Telephone calls (narrowband)</td></tr>
+<tr><td>16 kHz</td><td>8 kHz</td><td>Speech recognition (ASR), HD voice</td></tr>
+<tr><td>22.05 / 24 kHz</td><td>11–12 kHz</td><td>Most text-to-speech (TTS) models</td></tr>
+<tr><td>44.1 kHz</td><td>22 kHz</td><td>CDs, music, high-end TTS</td></tr>
+<tr><td>48 kHz</td><td>24 kHz</td><td>Video, pro audio, Opus</td></tr>
+</tbody></table>
+<details><summary>Going deeper: avoiding aliasing when resampling</summary><div><p>Frequencies above Nyquist fold back as fake tones, and once they are in the file they cannot be separated from real ones. That's why you always <b>low-pass filter</b> (remove high frequencies) before lowering the sample rate. Good resampling tools such as ffmpeg, sox or librosa do this for you; naive “take every third sample” code does not.</p></div></details>
+<div class="quiz" data-q="2"></div>
+<a class="next" href="#s4">Next: bit depth →</a>
+</section>
+
+<section class="step" id="s4">
+<p class="kick">Step 4</p>
+<h2>Bit depth: how precisely you write each number</h2>
+<div class="key"><b>Key idea</b>Bit depth sets how many different values a sample can have. More bits give finer steps and less hiss.</div>
+<div class="prose">
+<p>Each measurement must be rounded to one of a fixed set of values. With <b>n</b> bits there are 2<sup>n</sup> possible values: 8 bits gives 256, 16 bits gives 65,536.</p>
+<p>The rounding is slightly wrong every time, and that error sounds like hiss or harsh grit. It is called <b>quantization noise</b>. Each extra bit roughly halves the error and buys about 6 dB more dynamic range (the gap between the loudest and quietest sound you can store).</p>
+</div>
+<div class="ana"><b>Think of it like</b> measuring with a ruler. A ruler marked only in centimetres forces you to round a lot; one marked in millimetres gets you much closer.</div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>Set bit depth to <b>2</b> and press <b>Play</b>: harsh and distorted.</li><li>Try <b>8</b>: much better, with a faint hiss.</li><li>Try <b>16</b>: clean. Watch the error strip shrink as you go.</li></ol>
+<canvas class="plot" id="quant" aria-label="Real signal, stored staircase and rounding error"></canvas>
+<p class="cap">Smooth line: real signal. Staircase: stored value. Lower strip: rounding error, magnified.</p>
+<div class="ctl"><div><label for="q-bits">Bit depth: <b id="q-bits-v"></b></label><input type="range" id="q-bits" min="1" max="16" value="4"></div><div><label>&nbsp;</label><button id="q-play">Play at this bit depth</button></div></div>
+<div class="stats" id="q-stats"></div>
+</div>
+<table class="stack"><thead><tr><th>Bits</th><th>Possible values</th><th>Value range</th><th>Dynamic range</th></tr></thead><tbody>
+<tr><td>8 (unsigned)</td><td>256</td><td class="mono">0 .. 255</td><td>~48 dB</td></tr>
+<tr><td>16 (integer)</td><td>65,536</td><td class="mono">-32,768 .. 32,767</td><td>~96 dB</td></tr>
+<tr><td>24 (integer)</td><td>16.7 million</td><td class="mono">-8,388,608 .. 8,388,607</td><td>~144 dB</td></tr>
+<tr><td>32 (float)</td><td>–</td><td class="mono">-1.0 .. 1.0 (can exceed)</td><td>huge</td></tr>
+</tbody></table>
+<details><summary>Going deeper: which bit depth to use</summary><div><ul class="dots">
+<li><b>16-bit</b> is plenty for delivering speech.</li>
+<li><b>24-bit</b> gives extra headroom while recording and editing.</li>
+<li>Python and ML models usually work in <b>float32</b> between −1.0 and 1.0.</li>
+<li>Telephony uses companded 8-bit <b>μ-law / A-law</b>: steps are spaced on a log scale, giving quiet sounds more precision.</li>
+<li>When reducing bits, add <b>dither</b> (a tiny amount of noise) to hide distortion.</li></ul></div></details>
+<div class="quiz" data-q="3"></div>
+<a class="next" href="#s5">Next: PCM, the raw numbers →</a>
+</section>
+
+<!-- PART 2 -->
+<div class="part"><span>Part 2</span><h2>Storing audio</h2><p>What the numbers look like on disk, how loud they are, and how files package them.</p></div>
+
+<section class="step" id="s5">
+<p class="kick">Step 5</p>
+<h2>PCM: the list of numbers itself</h2>
+<div class="key"><b>Key idea</b>PCM (pulse-code modulation) is the raw list of samples, one after another — no compression and no extras. Every audio format becomes PCM before it is played.</div>
+<div class="prose">
+<p>With two channels (stereo) the samples take turns: left, right, left, right. One left + right pair is called a <b>frame</b>.</p>
+</div>
+<div class="frames" aria-label="Interleaved stereo samples"><span class="L">L0</span><span class="R">R0</span><span class="gap"></span><span class="L">L1</span><span class="R">R1</span><span class="gap"></span><span class="L">L2</span><span class="R">R2</span><span class="gap"></span><span class="L">L3</span><span class="R">R3</span></div>
+<p class="prose">Because PCM has no compression, its size is simple arithmetic: <b>sample rate × bit depth × channels</b> = bits per second.</p>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>The defaults are a typical TTS output: 24 kHz, 16-bit, mono. One minute is about 2.9 MB.</li><li>Switch to CD quality: 44,100 Hz, 16-bit, stereo. One minute becomes about 10.6 MB.</li><li>These settings also feed the WAV header in step 7.</li></ol>
+<div class="ctl">
+<div><label for="d-sr">Sample rate</label><select id="d-sr"><option>8000</option><option>16000</option><option>22050</option><option selected>24000</option><option>44100</option><option>48000</option></select></div>
+<div><label for="d-bits">Bit depth</label><select id="d-bits"><option value="8">8</option><option value="16" selected>16</option><option value="24">24</option><option value="32">32 float</option></select></div>
+<div><label for="d-ch">Channels</label><select id="d-ch"><option value="1" selected>Mono</option><option value="2">Stereo</option></select></div>
+<div><label for="d-min">Length in minutes</label><input type="number" id="d-min" value="1" min="0.1" step="0.5"></div>
+</div>
+<div class="stats" id="d-stats"></div>
+</div>
+<details><summary>Going deeper: how one sample sits in memory</summary><div>
+<p>A 16-bit sample takes two bytes. WAV stores the low byte first (“little-endian”). Type a value to see its bytes.</p>
+<div class="row"><input type="number" id="p-val" value="1203" min="-32768" max="32767" aria-label="Sample value" style="width:9em"><select id="p-end" aria-label="Byte order"><option value="le">Little-endian</option><option value="be">Big-endian</option></select></div>
+<div class="bytes" id="p-bytes"></div>
+<p class="cap" id="p-note"></p>
+<p>“Linear PCM” means values are proportional to amplitude. Variants: signed int16 / int24 / int32, float32, and companded 8-bit μ-law / A-law.</p>
+</div></details>
+<div class="quiz" data-q="4"></div>
+<a class="next" href="#s6">Next: levels and clipping →</a>
+</section>
+
+<section class="step" id="s6">
+<p class="kick">Step 6</p>
+<h2>How loud is it? Levels and clipping</h2>
+<div class="key"><b>Key idea</b>Digital audio has a hard ceiling. Levels are measured in dBFS, where 0 is the maximum and everything real is negative.</div>
+<div class="prose">
+<p><b>dBFS</b> means decibels relative to full scale. 0 dBFS is the largest value the file can store, so normal speech sits around −20 dBFS with peaks near −6. Every −6 dB roughly halves the wave's height.</p>
+<ul class="dots"><li><b>Peak</b>: the single loudest sample.</li><li><b>RMS</b>: the average energy, closer to how loud it feels.</li><li><b>Clipping</b>: anything pushed past 0 dBFS is chopped flat, causing harsh distortion. It cannot be undone, so always leave headroom.</li></ul>
+</div>
+<div class="ana"><b>Think of it like</b> a room with a low ceiling. Someone short walks freely; someone too tall gets their head squashed flat.</div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>Press <b>Play</b> at 0 dB gain: clean.</li><li>Push the gain to <b>+12 dB</b>. Peaks turn coral where they hit the ceiling. Play again and listen to the crunch.</li><li>Notice RMS rises much less than you might expect once clipping starts.</li></ol>
+<canvas class="plot" id="lv" aria-label="Waveform with clipping marked"></canvas>
+<div class="ctl"><div><label for="l-g">Gain: <b id="l-g-v"></b></label><input type="range" id="l-g" min="-30" max="18" step="0.5" value="0"></div><div><label>&nbsp;</label><button id="l-play">Play</button></div></div>
+<div class="meter"><span>Peak</span><div class="bar"><i id="l-pk"></i></div><b id="l-pk-v"></b></div>
+<div class="meter"><span>RMS</span><div class="bar"><i id="l-rms"></i></div><b id="l-rms-v"></b></div>
+<div class="meter"><span>Clipped</span><div class="bar"><i id="l-cl" style="background:var(--acc)"></i></div><b id="l-cl-v"></b></div>
+</div>
+<details><summary>Going deeper: LUFS and SNR</summary><div>
+<p><b>LUFS</b> is a loudness standard (EBU R128 / ITU BS.1770) that follows human hearing. Common targets, on a scale from −27 to −12 LUFS:</p>
+<div class="scale" aria-label="Loudness targets"><span style="left:20%">−23 LUFS<br>broadcast</span><span style="left:63%">−16<br>podcasts</span><span style="left:83%">−14<br>streaming</span></div>
+<p>Keep true peak at or below −1 dBTP. <b>SNR</b> (signal-to-noise ratio, in dB) measures how far the voice stands above background noise. Studio TTS data is very clean, because a TTS model learns to copy the noise too.</p>
+</div></details>
+<div class="quiz" data-q="5"></div>
+<a class="next" href="#s7">Next: WAV files →</a>
+</section>
+
+<section class="step" id="s7">
+<p class="kick">Step 7</p>
+<h2>What's inside a WAV file</h2>
+<div class="key"><b>Key idea</b>A WAV file is a small label (the header) that says how to read the numbers, followed by the PCM numbers themselves.</div>
+<div class="prose">
+<p>A list of numbers alone is ambiguous: was it 16 kHz or 24 kHz? Mono or stereo? A plain <code>.pcm</code> or <code>.raw</code> file has exactly that problem — you must already know the settings. WAV solves it with a 44-byte header up front.</p>
+</div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>Below is the real header for the settings you chose in step 5. Click <b>sample rate</b> to see its value.</li><li>Go back to step 5, change the sample rate or channels, and return: the bytes change.</li></ol>
+<div class="hdr" id="w-hdr"></div>
+<div class="info" id="w-info" aria-live="polite"></div>
+<p class="cap">Yellow: RIFF header (12 bytes). Green: format chunk (24 bytes). Coral: data chunk, followed by the samples.</p>
+</div>
+<details><summary>Going deeper: header gotchas</summary><div><ul class="dots">
+<li>Files can carry extra chunks (LIST, fact…). Parse chunks; never assume the samples start at byte 44.</li>
+<li>The size fields are 32-bit, so a WAV tops out at about 4 GB. RF64 / W64 handle bigger files. <span id="w-warn"></span></li>
+<li>A .wav usually holds PCM, but the format field can also say μ-law (7), A-law (6), float (3) or even MP3.</li></ul></div></details>
+<div class="quiz" data-q="6"></div>
+<a class="next" href="#s8">Next: formats and codecs →</a>
+</section>
+
+<section class="step" id="s8">
+<p class="kick">Step 8</p>
+<h2>Formats and codecs: making files smaller</h2>
+<div class="key"><b>Key idea</b>Codecs shrink audio. Lossless codecs give back every number exactly; lossy codecs throw away detail you are unlikely to hear.</div>
+<div class="prose">
+<ul class="dots"><li><b>Lossless</b> (FLAC) works like a zip file: about half the size, and decoding gives back the exact original.</li><li><b>Lossy</b> (MP3, AAC, Opus) works like a JPEG photo: much smaller, but the removed detail is gone forever.</li></ul>
+<p>Also, <b>container ≠ codec</b>. .ogg, .webm, .mp4 and .mkv are boxes; Opus, Vorbis, AAC and FLAC are what's inside them.</p>
+</div>
+<p class="cap">Bars show typical bitrate on a log scale, from 4 kbps to 1.4 Mbps.</p>
+<div class="scroll"><table class="stack" id="f-tab"><thead><tr><th>Format</th><th>Type</th><th style="min-width:170px">Typical bitrate</th><th>Best for</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
+<div class="callout"><b>Rule of thumb:</b> decode to WAV once, process, then encode once at the end. Never chain MP3 → MP3 → MP3, and don't train TTS on heavily compressed audio.</div>
+<div class="quiz" data-q="7"></div>
+<a class="next" href="#s9">Next: what a voice is made of →</a>
+</section>
+
+<!-- PART 3 -->
+<div class="part"><span>Part 3</span><h2>Seeing sound</h2><p>How speech models look at audio: as frequencies changing over time.</p></div>
+
+<section class="step" id="s9">
+<p class="kick">Step 9</p>
+<h2>What a voice is made of</h2>
+<div class="key"><b>Key idea</b>Any sound is many sine waves added together. A voice has a base pitch (F0) plus copies at 2×, 3×, 4×… that pitch, and the shape of your mouth boosts some of them.</div>
+<div class="prose">
+<ul class="dots">
+<li><b>F0</b> (the fundamental) is the pitch you hear: roughly 85–180 Hz for adult men, 165–255 Hz for adult women.</li>
+<li><b>Harmonics</b> are the copies at whole-number multiples of F0.</li>
+<li><b>Formants</b> (F1, F2, F3) are resonances of your throat and mouth that boost certain harmonics. They are why /a/ sounds different from /i/ even at the same pitch.</li>
+</ul>
+</div>
+<div class="ana"><b>Think of it like</b> a smoothie. The <b>FFT</b> (fast Fourier transform) is the recipe card: it tells you how much of each frequency went into the mix.</div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>Set harmonics to <b>1</b> and press Play: a pure, flat tone.</li><li>Raise harmonics to <b>30</b>: buzzier and more voice-like.</li><li>Switch between /a/, /i/ and /u/ at the same pitch. Only the formant shape (dashed line) changes, and you hear a different vowel.</li></ol>
+<div class="grid2">
+<div><h3>Time view (waveform)</h3><canvas class="plot" id="tw" aria-label="Waveform"></canvas></div>
+<div><h3>Frequency view (spectrum)</h3><canvas class="plot" id="tf" aria-label="Spectrum of harmonics"></canvas></div>
+</div>
+<div class="ctl">
+<div><label for="t-f0">Pitch F0: <b id="t-f0-v"></b></label><input type="range" id="t-f0" min="80" max="320" value="130"></div>
+<div><label for="t-n">Harmonics: <b id="t-n-v"></b></label><input type="range" id="t-n" min="1" max="40" value="30"></div>
+<div><label for="t-v">Vowel</label><select id="t-v"><option value="none">None</option><option value="a" selected>/a/ as in “father”</option><option value="i">/i/ as in “see”</option><option value="u">/u/ as in “boot”</option></select></div>
+<div><label>&nbsp;</label><button id="t-play">Play</button></div>
+</div>
+</div>
+<details><summary>Going deeper: speech bandwidth</summary><div><p>Most of what makes speech understandable is below about 8 kHz, which is why 16 kHz audio works well for ASR. Phone lines keep only 300–3400 Hz: understandable, but “tinny”.</p></div></details>
+<div class="quiz" data-q="8"></div>
+<a class="next" href="#s10">Next: reading a spectrogram →</a>
+</section>
+
+<section class="step" id="s10">
+<p class="kick">Step 10</p>
+<h2>Reading a spectrogram</h2>
+<div class="key"><b>Key idea</b>A spectrogram is a picture of sound: time runs left to right, frequency bottom to top, and brightness shows energy.</div>
+<div class="prose"><p>Step 9 showed the frequencies at one moment. A spectrogram shows them changing over time, which is exactly how most speech models “see” audio.</p></div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>Press <b>Play</b>, then match what you hear to the picture: vowel, silence, “s”, vowel.</li><li>Find the <b>horizontal stripes</b> in the vowels: harmonics. They slope as the pitch rises or falls.</li><li>Find the tall <b>noisy column</b>: the “s”. Fricatives (s, sh, f) are noise at high frequency.</li><li>Drop in a recording of your own voice.</li></ol>
+<div class="specbox"><canvas id="spec" aria-label="Spectrogram"></canvas></div>
+<div class="row"><button id="sp-lin" class="on">Linear Hz</button><button id="sp-mel">Log-mel (80 bands)</button><button id="sp-play">Play</button><span class="cap" id="sp-src" style="margin:0">Synthetic sample</span></div>
+<label class="drop" id="sp-drop" for="sp-file">Drop an audio file here or <u>choose one</u>. It stays in your browser; the first 10 s are resampled to 16 kHz.<input type="file" id="sp-file" accept="audio/*" hidden></label>
+</div>
+<h3>What to look for</h3>
+<table class="stack"><thead><tr><th>You see</th><th>It means</th></tr></thead><tbody>
+<tr><td>Thin horizontal stripes</td><td>Harmonics of a voiced sound; they rise and fall with intonation</td></tr>
+<tr><td>Broad bright bands across the stripes</td><td>Formants shaping the vowel</td></tr>
+<tr><td>Fuzzy energy high up</td><td>Fricatives: s, sh, f</td></tr>
+<tr><td>Blank columns</td><td>Silence, or the closure before p / t / k</td></tr>
+</tbody></table>
+<div class="quiz" data-q="9"></div>
+<a class="next" href="#s11">Next: how a spectrogram is made →</a>
+</section>
+
+<section class="step" id="s11">
+<p class="kick">Step 11</p>
+<h2>How a spectrogram is made: the STFT</h2>
+<div class="key"><b>Key idea</b>Chop the audio into short overlapping slices, find the frequencies in each slice, then line the slices up side by side.</div>
+<div class="prose"><p>That recipe is the <b>STFT</b> (short-time Fourier transform). Each slice is about 20–50 ms long and gently faded in and out (the <b>window</b>) so its edges don't add false frequencies. The step from one slice to the next is the <b>hop</b>.</p></div>
+<ol class="chain" aria-label="STFT pipeline"><li>Waveform</li><li class="arr">→</li><li>Cut into slices</li><li class="arr">→</li><li>Fade each (Hann window)</li><li class="arr">→</li><li>FFT per slice</li><li class="arr">→</li><li>Energy |X|²</li><li class="arr">→</li><li>Mel bands</li><li class="arr">→</li><li>log</li><li class="arr">→</li><li class="end">Log-mel spectrogram</li></ol>
+<div class="ana"><b>Think of it like</b> a strip of photo-booth pictures. Each picture is one slice; together they show how things changed.</div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>Each curve below is one slice's window. Raise <b>hop_length</b>: the curves spread out and you get fewer frames per second.</li><li>Raise <b>n_fft</b> and <b>win_length</b>: each slice covers more time — finer frequency detail, blurrier timing.</li><li>Try the presets to see real TTS and ASR settings.</li></ol>
+<canvas class="plot" id="frames" style="height:160px" aria-label="Overlapping analysis windows"></canvas>
+<div class="row"><span class="cap" style="margin:0">Presets:</span><button data-p="tts">TTS 22.05 kHz</button><button data-p="asr">ASR 16 kHz</button><button data-p="v24">TTS 24 kHz</button></div>
+<div class="scroll"><table class="stack" id="s-tab"><thead><tr><th>Setting</th><th>In plain words</th><th>Value</th><th>What it gives</th></tr></thead><tbody>
+<tr><td>sample_rate</td><td>samples per second</td><td><input type="number" id="s-sr" value="22050" aria-label="sample rate"></td><td id="s-sr-o"></td></tr>
+<tr><td>n_fft</td><td>FFT size; frequency bins = n_fft / 2 + 1</td><td><input type="number" id="s-nfft" value="1024" aria-label="n_fft"></td><td id="s-nfft-o"></td></tr>
+<tr><td>win_length</td><td>samples in each slice</td><td><input type="number" id="s-win" value="1024" aria-label="win_length"></td><td id="s-win-o"></td></tr>
+<tr><td>hop_length</td><td>step between slices</td><td><input type="number" id="s-hop" value="256" aria-label="hop_length"></td><td id="s-hop-o"></td></tr>
+<tr><td>n_mels</td><td>number of mel bands (step 12)</td><td><input type="number" id="s-mels" value="80" aria-label="n_mels"></td><td id="s-mels-o"></td></tr>
+<tr><td>fmax</td><td>highest frequency kept</td><td><input type="number" id="s-fmax" value="8000" aria-label="fmax"></td><td id="s-fmax-o"></td></tr>
+</tbody></table></div>
+</div>
+<div class="callout"><b>Important:</b> a TTS model and its vocoder must use exactly the same settings. A mismatch (for example hop 256 vs 300) gives buzzy or wrong-speed audio.</div>
+<div class="quiz" data-q="10"></div>
+<a class="next" href="#s12">Next: the mel scale →</a>
+</section>
+
+<section class="step" id="s12">
+<p class="kick">Step 12</p>
+<h2>The mel scale: hearing like a human</h2>
+<div class="key"><b>Key idea</b>Ears tell low pitches apart easily and high pitches poorly. The mel scale groups frequencies the same way, so models spend their detail where speech information lives.</div>
+<div class="prose"><p>The difference between 100 Hz and 200 Hz is obvious; between 7,100 and 7,200 Hz you barely notice. Mel filters are therefore narrow at low frequencies and wide at high ones. Adding up the energy in each filter turns hundreds of FFT bins into about 80 numbers per slice: a <b>mel spectrogram</b>. Taking the log gives the <b>log-mel</b> spectrogram.</p></div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>Each triangle is one mel band. Move <b>frequency</b> from 500 to 7,000 Hz and watch the highlighted band get wider.</li><li>Change the number of bands: TTS models usually use 80, some 100 or 128.</li><li>Go back to step 10 and press <b>Log-mel</b> to see the same squeeze on a real picture.</li></ol>
+<canvas class="plot" id="melc" aria-label="Mel filterbank triangles"></canvas>
+<div class="ctl">
+<div><label for="m-hz">Frequency: <b id="m-hz-v"></b></label><input type="range" id="m-hz" min="0" max="8000" step="10" value="500"></div>
+<div><label for="m-n">Mel bands: <b id="m-n-v"></b></label><input type="range" id="m-n" min="8" max="128" value="40"></div>
+</div>
+<div class="stats" id="m-stats"></div>
+</div>
+<details><summary>Going deeper: the formula, TTS and MFCC</summary><div><ul class="dots">
+<li><span class="mono">mel = 2595 · log10(1 + f / 700)</span>, so 1000 Hz ≈ 1000 mel.</li>
+<li>Log-mel is what classic TTS acoustic models predict, and what vocoders (HiFi-GAN, BigVGAN) turn back into audio.</li>
+<li><b>MFCC</b>: a DCT of the log-mel gives ~13 compact coefficients. A classic ASR feature, rarely used in modern TTS.</li></ul></div></details>
+<div class="quiz" data-q="11"></div>
+<a class="next" href="#s13">Next: from spectrogram to log-mel →</a>
+</section>
+
+<section class="step" id="s13">
+<p class="kick">Step 13</p>
+<h2>From spectrogram to log-mel, stage by stage</h2>
+<div class="key"><b>Key idea</b>Each slice goes through three moves: measure the energy at every frequency (power spectrum), pool it into mel bands (mel filterbank), then take the log. Stack the slices side by side and you have a log-mel spectrogram: about 80 numbers every few milliseconds.</div>
+<div class="prose"><p>Steps 10–12 showed the pieces separately. This step puts them in order and looks at the actual numbers in between, using the same audio as step 10: 16 kHz, n_fft 512, hop 128 (8 ms), Hann window, 80 mel bands.</p></div>
+<ol class="chain" aria-label="Log-mel pipeline with shapes">
+<li>One slice<small>512 samples</small></li><li class="arr">→</li><li>FFT<small>257 complex numbers</small></li><li class="arr">→</li><li>Power |X|²<small>257 energies</small></li><li class="arr">→</li><li>Mel filterbank<small>80 energies</small></li><li class="arr">→</li><li>log<small>80 values</small></li><li class="arr">→</li><li class="end">One log-mel column</li>
+</ol>
+<div class="stg">
+<div><h3><small>Stage 1</small>Power spectrogram</h3><span class="shape">257 rows × frames</span><p>The FFT turns each 512-sample slice into 257 frequency bins, 31.25 Hz apart (16,000 ÷ 512). Each bin is a complex number; its size squared, |X|², is the energy (power) at that frequency.</p></div>
+<div><h3><small>Stage 2</small>Mel spectrogram</h3><span class="shape">80 rows × frames</span><p>Each of the 80 triangular mel filters takes a weighted sum of the bins underneath it. Low bands cover one or two bins; high bands cover dozens. In code it is one matrix multiplication: an 80 × 257 filterbank times each 257-value column.</p></div>
+<div><h3><small>Stage 3</small>Log</h3><span class="shape">80 rows × frames</span><p>Energies span a huge range: a loud vowel harmonic can be millions of times stronger than a quiet hiss. The log turns ratios into differences (×10 becomes +10 dB). That matches how we hear loudness and keeps the numbers in a range neural networks handle well. A tiny floor avoids log(0) = −∞.</p></div>
+<div><h3><small>Stage 4</small>Stack</h3><span class="shape">an 80-row image</span><p>Put the columns side by side. This image is what ASR models read as input and what classic TTS acoustic models predict as output.</p></div>
+</div>
+<div class="try"><h3>Try it</h3>
+<ol class="tasks"><li>Start on <b>Power</b>: almost everything is black. On a linear scale only the very strongest harmonics register; the “s” is invisible.</li><li>Click <b>Power in dB</b>: the same numbers after a log. Quiet harmonics, formants and the “s” all appear.</li><li>Click <b>Mel power</b>, then <b>Log-mel</b>: the picture drops from 257 rows to 80, and the low frequencies get more of the height.</li><li>Drag <b>time</b> into a vowel, then raise the <b>mel band</b> slider: the coral triangle widens and collects more bins as it goes up.</li></ol>
+<div class="row" id="lm-st" role="group" aria-label="Stage"><button data-st="0" class="on">Power</button><button data-st="1">Power in dB</button><button data-st="2">Mel power</button><button data-st="3">Log-mel</button></div>
+<div class="specbox"><canvas id="lm" style="height:280px" aria-label="Spectrogram at the selected stage"></canvas></div>
+<div class="ctl">
+<div><label for="lm-t">Time: <b id="lm-t-v"></b></label><input type="range" id="lm-t" min="0" max="1000" value="190"></div>
+<div><label for="lm-b">Mel band: <b id="lm-b-v"></b></label><input type="range" id="lm-b" min="1" max="80" value="30"></div>
+</div>
+<div class="stats" id="lm-stats"></div>
+<div class="grid2">
+<div><h3>This slice, at this stage</h3><canvas class="plot" id="lm-col" style="height:200px" aria-label="Values of the selected slice"></canvas><p class="cap" id="lm-col-c"></p></div>
+<div><h3>How one mel band is made</h3><canvas class="plot" id="lm-band" style="height:200px" aria-label="FFT bins under one mel filter"></canvas><p class="cap" id="lm-band-c"></p></div>
+</div>
+</div>
+<h3>Why bother: how many numbers per second of audio</h3>
+<p class="cap" style="margin-bottom:10px">Typical TTS settings: 22,050 Hz, n_fft 1024, hop 256 (≈ 86 frames per second), 80 mel bands.</p>
+<div class="sz"><span>Waveform</span><div class="bar"><i style="width:49.9%"></i></div><b>22,050</b></div>
+<div class="sz"><span>Power spectrogram<br><small>513 bins × 86</small></span><div class="bar"><i style="width:100%;background:var(--muted)"></i></div><b>≈ 44,200</b></div>
+<div class="sz"><span>Log-mel<br><small>80 bands × 86</small></span><div class="bar"><i style="width:15.6%;background:var(--acc)"></i></div><b>≈ 6,890</b></div>
+<p class="prose" style="margin-top:14px">The log-mel is about a third the size of the waveform and six times smaller than the full spectrogram. It is also smooth and image-like, which is much easier for a model to predict than 22,050 wiggling samples.</p>
+<details><summary>Going deeper: settings that must match exactly</summary><div><ul class="dots">
+<li><b>Power or magnitude.</b> librosa's melspectrogram uses power |X|² by default (power=2.0). Many HiFi-GAN-style TTS pipelines use magnitude |X| (power=1).</li>
+<li><b>Which log.</b> librosa.power_to_db gives 10·log10, relative to a reference, with values clipped to 80 dB below the top (top_db=80). Many TTS repos instead use a natural log with a floor: log(clamp(x, min=1e-5)). The numbers differ by a scale and an offset, so a vocoder trained on one breaks on the other.</li>
+<li><b>Which mel scale.</b> librosa defaults to the Slaney mel scale (linear below 1 kHz) with norm='slaney', which divides each triangle by its width so wide bands don't get bigger values just for being wide. torchaudio defaults to the HTK formula from step 12 with no normalization. Same n_mels, different numbers.</li>
+<li><b>Normalization.</b> Some models subtract a per-band mean and divide by the standard deviation, or rescale to a fixed range. Those statistics must ship with the model.</li>
+<li>The demo on this page uses power |X|², the HTK formula with unnormalized triangles, and 10·log10.</li>
+</ul></div></details>
+<details><summary>Going deeper: why log-mel can't be turned straight back into audio</summary><div><p>Log-mel throws away <b>phase</b> (where each wave sits inside a slice) and merges neighbouring frequencies in the wide high bands. Many different waveforms produce the same log-mel. Griffin-Lim can guess the phase, but it sounds metallic. Neural vocoders such as HiFi-GAN and BigVGAN learn to fill in the missing detail, which is why a classic TTS system is an acoustic model plus a vocoder.</p></div></details>
+<div class="quiz" data-q="13"></div>
+<a class="next" href="#s14">Next: preparing audio →</a>
+</section>
+
+<!-- PART 4 -->
+<div class="part"><span>Part 4</span><h2>In practice</h2><p>Cleaning audio, picking settings, and the commands to do it.</p></div>
+
+<section class="step" id="s14">
+<p class="kick">Step 14</p>
+<h2>Preparing audio: common processing steps</h2>
+<div class="key"><b>Key idea</b>Before audio goes into a model it is usually converted to one standard format, then cleaned and levelled so every clip matches.</div>
+<div class="proc" id="proc"></div>
+<div class="quiz" data-q="12"></div>
+<a class="next" href="#s15">Next: cheat sheet →</a>
+</section>
+
+<section class="step" id="s15">
+<p class="kick">Step 15</p>
+<h2>Cheat sheet: settings and commands</h2>
+<div class="key"><b>Key idea</b>Pick the format for the job, convert with one command, and judge quality where the listener will hear it.</div>
+<table class="stack"><thead><tr><th>Use case</th><th>Typical audio</th></tr></thead><tbody>
+<tr><td>TTS training data</td><td>WAV, 22.05 / 24 / 44.1 kHz, 16-bit, mono, loudness-normalized, trimmed</td></tr>
+<tr><td>Recording</td><td>Record at 44.1 / 48 kHz, 24-bit, then convert down</td></tr>
+<tr><td>ASR input</td><td>16 kHz, 16-bit, mono</td></tr>
+<tr><td>Telephony / IVR</td><td>8 kHz G.711 (A-law / μ-law), AMR; HD voice = 16 kHz</td></tr>
+<tr><td>Browser / WebRTC</td><td>Opus, 48 kHz</td></tr>
+<tr><td>Streaming TTS → client</td><td>Raw PCM16 chunks or Opus frames</td></tr>
+<tr><td>Archive</td><td>FLAC</td></tr>
+</tbody></table>
+<div class="callout"><b>Judge telephony audio after the codec.</b> TTS models output a fixed rate (for example 24 kHz). For a call-center line, resample to 8 kHz and listen after the telephony codec — that is what callers will hear.</div>
+<h3 style="margin-top:28px">Commands</h3>
+<div class="code"><button data-copy="c1">Copy</button><pre id="c1"><span class="c"># inspect a file</span>
+ffprobe -hide_banner in.mp3
+
+<span class="c"># any input -&gt; 24 kHz mono 16-bit WAV</span>
+ffmpeg -i in.mp3 -ar 24000 -ac 1 -c:a pcm_s16le out.wav
+
+<span class="c"># -&gt; telephony A-law, 8 kHz</span>
+ffmpeg -i out.wav -ar 8000 -c:a pcm_alaw tel.wav
+
+<span class="c"># loudness-normalize to -16 LUFS</span>
+ffmpeg -i in.wav -af loudnorm=I=-16:TP=-1.5 norm.wav</pre></div>
+<div class="code"><button data-copy="c2">Copy</button><pre id="c2">import librosa, soundfile as sf
+y, sr = librosa.load('in.wav', sr=24000, mono=True)
+mel = librosa.feature.melspectrogram(
+    y=y, sr=sr, n_fft=1024, hop_length=256, n_mels=80)
+logmel = librosa.power_to_db(mel)
+sf.write('out.wav', y, sr, subtype='PCM_16')</pre></div>
+<div class="grid2">
+<div><h3>Libraries</h3><p class="cap">librosa (features), soundfile (read/write), torchaudio (GPU), pydub, sox.</p></div>
+<div><h3>Look and listen</h3><p class="cap">Audacity (edit, spectrogram view), Praat (pitch, formants), Sonic Visualiser.</p></div>
+</div>
+<div class="finish" id="finish"><h3>That's the whole path</h3><p id="finish-t">From air pressure to the log-mel spectrograms TTS and ASR models are trained on. Answer the check questions you skipped to fill the outline.</p></div>
+</section>
+
+</main>
+</div>
+<footer>Audio fundamentals for speech AI. All sounds and spectrograms on this page are generated in your browser.</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const root=document.documentElement;
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+const col=v=>{probe.style.color=`var(--${v})`;return getComputedStyle(probe).color};
+const draws=[];
+const reg=(c,f)=>{draws.push(f);const ro=new ResizeObserver(()=>f());ro.observe(c)};
+const redraw=()=>draws.forEach(f=>f());
+const fit=c=>{const w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1;c.width=Math.round(w*d);c.height=Math.round(h*d);const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);return {x,w,h}};
+const fmt=(n,d=0)=>n.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
+const stats=(el,arr)=>{el.innerHTML=arr.map(([k,v,hot])=>`<div class="stat${hot?' hot':''}"><span>${k}</span><b>${v}</b></div>`).join('')};
+const TAU=Math.PI*2;
+const line=(x,pts)=>{x.beginPath();pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.stroke()};
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* theme */
+const tb=$('#theme'),modes=['Auto','Light','Dark'];let mode=+(store.get('af-theme')||0)||0;
+const applyTheme=()=>{tb.textContent='Theme: '+modes[mode];if(mode)root.dataset.theme=modes[mode].toLowerCase();else delete root.dataset.theme;requestAnimationFrame(redraw)};
+tb.addEventListener('click',()=>{mode=(mode+1)%3;store.set('af-theme',mode);applyTheme()});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
+const themeObs=new MutationObserver(redraw);themeObs.observe(root,{attributes:true,attributeFilter:['data-theme']});
+applyTheme();
+
+/* course outline + progress */
+const STEPS=[[1,'What is sound?'],[1,'Sound into numbers'],[1,'Sample rate'],[1,'Bit depth'],[2,'PCM'],[2,'Levels and clipping'],[2,'WAV files'],[2,'Formats and codecs'],[3,'What a voice is made of'],[3,'Reading a spectrogram'],[3,'The STFT'],[3,'The mel scale'],[3,'Spectrogram to log-mel'],[4,'Processing steps'],[4,'Cheat sheet']];
+const PARTS=['Sound and capture','Storing audio','Seeing sound','In practice'];
+let done=new Set();try{done=new Set(JSON.parse(store.get('af-done')||'[]'))}catch(e){}
+if(store.get('af-v')!=='2'){done=new Set([...done].map(n=>n>=13?n+1:n));store.set('af-done',JSON.stringify([...done]));store.set('af-v','2')}
+$('#toc').innerHTML=PARTS.map((p,i)=>`<h4>Part ${i+1}: ${p}</h4><ol>${STEPS.map((s,j)=>s[0]===i+1?`<li><a href="#s${j+1}" data-s="${j+1}"><span class="n">${j+1}</span><span class="t">${s[1]}</span></a></li>`:'').join('')}</ol>`).join('');
+const paint=()=>{document.querySelectorAll('#toc a').forEach(a=>{const d=done.has(+a.dataset.s);a.classList.toggle('done',d);a.querySelector('.n').textContent=d?'✓':a.dataset.s});
+$('#prog-t').textContent=`${done.size} of 15 steps done`;$('#prog-b').style.width=done.size/15*100+'%';
+if(done.size===15)$('#finish-t').textContent='From air pressure to the log-mel spectrograms TTS and ASR models are trained on. Every step is done.'};
+const mark=n=>{done.add(n);store.set('af-done',JSON.stringify([...done]));paint()};
+$('#reset').addEventListener('click',()=>{done.clear();store.set('af-done','[]');document.querySelectorAll('.quiz').forEach(renderQuiz);paint()});
+const secObs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){const n=e.target.id.slice(1);document.querySelectorAll('#toc a').forEach(a=>a.classList.toggle('cur',a.dataset.s===n));if(n==='15')mark(15);const cur=$('#toc a.cur');if(cur&&innerWidth<=1000)cur.scrollIntoView({block:'nearest',inline:'nearest'})}})},{rootMargin:'-40% 0px -55% 0px'});
+document.querySelectorAll('.step').forEach(s=>secObs.observe(s));
+
+/* quizzes */
+const QZ=[
+['A note wiggles the air 440 times every second. What does “440 Hz” describe?',['How loud it is','Its pitch (frequency)','How long it lasts'],1,'Hertz counts wiggles per second, which we hear as pitch. Loudness is the amplitude.'],
+['What does the ADC do?',['Turns air pressure into voltage','Measures the voltage many times a second and stores numbers','Compresses audio into MP3'],1,'The microphone makes the voltage; the analog-to-digital converter measures it and writes down numbers (samples).'],
+['You record at 16 kHz. What is the highest frequency you can capture?',['16 kHz','8 kHz','32 kHz'],1,'Nyquist rule: half the sample rate. Anything above 8 kHz folds back as a fake tone.'],
+['How many possible values does an 8-bit sample have?',['8','256','65,536'],1,'2⁸ = 256. That is why 8-bit audio sounds hissy compared with 16-bit (65,536 values).'],
+['Why is a stereo file about twice the size of the same mono file?',['Stereo uses a higher sample rate','It stores one sample per channel, so two numbers per frame','Stereo files are not compressed'],1,'Size = sample rate × bit depth × channels. Two channels doubles the numbers.'],
+['A recording peaks at 0 dBFS and its loudest parts sound harsh and crunchy. What happened?',['Aliasing','Clipping','Low bit depth'],1,'The peaks hit the ceiling and were flattened. Turning it down afterwards does not fix it; record with headroom.'],
+['Someone sends you “speech.raw”. What is missing that a WAV file would tell you?',['The samples themselves','Sample rate, bit depth and channel count','The loudness in LUFS'],1,'Raw PCM is only the numbers. The WAV header stores the settings needed to read them.'],
+['You want to archive a dataset and get back exactly the same audio later. Which format?',['MP3 at 320 kbps','Opus','FLAC'],2,'FLAC is lossless: smaller than WAV, but decoding gives back every sample exactly.'],
+['Two people say /a/ and /i/ at the same pitch. What makes them sound different?',['Their F0','Their formants','Their sample rate'],1,'Same F0 and harmonics, but the mouth shape (formants) boosts different harmonics.'],
+['On a spectrogram you see a tall, fuzzy column with no stripes, mostly high up. What sound is it likely to be?',['A vowel','Silence','A fricative like “s”'],2,'Fricatives are noise, concentrated at high frequency. Vowels show stripes (harmonics).'],
+['At 22,050 Hz with hop_length 256, roughly how many spectrogram frames per second do you get?',['About 86','About 256','About 1,024'],0,'22,050 ÷ 256 ≈ 86 frames per second.'],
+['Why are mel filters wide at high frequencies?',['High frequencies are louder','Ears tell high pitches apart less precisely','To avoid aliasing'],1,'Mel matches human hearing: fine detail at low frequencies, coarse at high ones.'],
+['You downsample 48 kHz audio to 16 kHz. What must happen first?',['Normalize loudness','Low-pass filter below 8 kHz','Convert to stereo'],1,'Otherwise energy above the new Nyquist limit (8 kHz) aliases into fake tones. Good resamplers do this automatically.'],
+['Why is the log taken after the mel filterbank?',['To make the file smaller','The strongest energies are millions of times bigger than the quiet ones, and we hear loudness on a log scale','To remove the phase'],1,'Without the log, only the loudest harmonics are visible (try the Power stage). The log turns huge ratios into manageable differences.']];
+const renderQuiz=el=>{const i=+el.dataset.q,[q,o]=QZ[i];el.innerHTML=`<p class="q">${q}</p><div class="opts">${o.map((t,k)=>`<button data-k="${k}">${t}</button>`).join('')}</div><p class="fb" aria-live="polite"></p>`};
+document.querySelectorAll('.quiz').forEach(el=>{renderQuiz(el);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+el.dataset.q,[,,a,ex]=QZ[i],k=+b.dataset.k;
+el.querySelectorAll('button').forEach(x=>x.classList.remove('right','wrong'));
+if(k===a){b.classList.add('right');el.querySelector('.fb').innerHTML=`<b>Correct.</b> ${ex}`;mark(+el.closest('.step').id.slice(1))}else{b.classList.add('wrong');el.querySelector('.fb').innerHTML='<b>Not quite.</b> Have another look and try again.'}})});
+paint();
+
+/* audio */
+let ac,src;
+const play=(data,sr)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();if(src)try{src.stop()}catch(e){}
+const b=ac.createBuffer(1,data.length,sr);b.getChannelData(0).set(data);src=ac.createBufferSource();src.buffer=b;src.connect(ac.destination);src.start()}catch(e){console.warn(e)}};
+const fade=(a,sr)=>{const n=Math.min(a.length/2,Math.round(sr*.02));for(let i=0;i<n;i++){a[i]*=i/n;a[a.length-1-i]*=i/n}return a};
+const tone=(f,sr,d=1,amp=.25)=>{const a=new Float32Array(Math.round(sr*d));for(let i=0;i<a.length;i++)a[i]=amp*Math.sin(TAU*f*i/sr);return fade(a,sr)};
+
+/* hero: wave -> samples -> numbers */
+const hc=$('#hero');
+const hero=()=>{const {x,w,h}=fit(hc),s=t=>.7*Math.sin(TAU*t*1.5)+.2*Math.sin(TAU*t*4.5+.6),p=16,mid=h*.5,amp=h*.3,
+w1=w*.36,w2=w*.36,X1=t=>p+t*(w1-p),X2=t=>w1+t*(w2);
+x.font='600 14px Inter,sans-serif';x.fillStyle='#e6f5c8';
+x.fillText('1. sound wave',p,24);x.fillText('2. samples',w1+8,24);x.fillText('3. numbers',w1+w2+8,24);
+x.strokeStyle='rgba(255,255,255,.18)';x.lineWidth=1;line(x,[[p,mid],[w1+w2,mid]]);
+x.strokeStyle='#e6f5c8';x.lineWidth=3;line(x,Array.from({length:201},(_,i)=>[X1(i/200),mid-s(i/200)*amp]));
+x.strokeStyle='rgba(230,245,200,.3)';x.lineWidth=1.5;line(x,Array.from({length:201},(_,i)=>[X2(i/200),mid-s(i/200)*amp]));
+const N=14,vals=[];for(let i=0;i<N;i++){const t=i/(N-1),v=s(t),xx=X2(t),y=mid-v*amp;vals.push(Math.round(v*32767));x.strokeStyle='rgba(255,111,89,.7)';line(x,[[xx,mid],[xx,y]]);x.fillStyle='#ff6f59';x.beginPath();x.arc(xx,y,4,0,TAU);x.fill()}
+x.font='13px "JetBrains Mono",monospace';const lh=Math.max(14,Math.min(19,(h-50)/N));
+vals.slice(0,Math.floor((h-44)/lh)+1).forEach((v,i)=>{x.fillStyle=i%2?'#ffffff':'#e6f5c8';x.textAlign='right';x.fillText(v,w-p,44+i*lh)});x.textAlign='left'};
+reg(hc,hero);
+
+/* step 1: simple wave */
+const w1f=$('#w1-f'),w1a=$('#w1-a');
+const step1=()=>{const f=+w1f.value,a=+w1a.value,{x,w,h}=fit($('#w1')),T=.01,p=12;
+$('#w1-f-v').textContent=f+' Hz';$('#w1-a-v').textContent=Math.round(a*100)+'%';
+x.strokeStyle=col('line');x.lineWidth=1;line(x,[[p,h/2],[w-p,h/2]]);
+x.strokeStyle=col('sig');x.lineWidth=3;line(x,Array.from({length:801},(_,i)=>[p+i/800*(w-2*p),h/2-a*Math.sin(TAU*f*i/800*T)*(h/2-p)]));
+x.fillStyle=col('muted');x.font='14px Inter,sans-serif';x.fillText('10 milliseconds →',w-p-120,h-8);
+$('#w1-cap').textContent=`${fmt(f*T,1)} wiggles fit in these 10 ms. One wiggle lasts ${fmt(1000/f,2)} ms.`};
+[w1f,w1a].forEach(e=>e.addEventListener('input',step1));reg($('#w1'),step1);
+$('#w1-play').addEventListener('click',()=>play(tone(+w1f.value,24000,1,.35*+w1a.value),24000));
+
+/* step 2: samples */
+const w2n=$('#w2-n');
+const step2=()=>{const n=+w2n.value,{x,w,h}=fit($('#w2')),p=14,s=t=>.8*Math.sin(TAU*t),X=t=>p+t/2*(w-2*p),Y=v=>h/2-v*(h/2-p);
+$('#w2-n-v').textContent=n;
+x.strokeStyle=col('line');x.lineWidth=1;line(x,[[p,h/2],[w-p,h/2]]);
+x.strokeStyle=col('sig');x.lineWidth=2.5;line(x,Array.from({length:401},(_,i)=>[X(i/200),Y(s(i/200))]));
+const vals=[];for(let i=0;i<=2*n;i++){const t=i/n,v=s(t);vals.push(Math.round(v*32767));x.strokeStyle=col('acc');x.lineWidth=1;line(x,[[X(t),h/2],[X(t),Y(v)]]);x.fillStyle=col('acc');x.beginPath();x.arc(X(t),Y(v),4,0,TAU);x.fill()}
+x.strokeStyle=col('ink');x.globalAlpha=.5;x.setLineDash([5,4]);x.lineWidth=1.5;line(x,vals.map((v,i)=>[X(i/n),Y(v/32767)]));x.setLineDash([]);x.globalAlpha=1;
+$('#w2-nums').textContent='Stored: '+vals.slice(0,16).join(', ')+(vals.length>16?', …':'')};
+w2n.addEventListener('input',step2);reg($('#w2'),step2);
+
+/* step 3: aliasing */
+const asr=$('#a-sr'),af=$('#a-f'),acv=$('#alias');
+const alias=()=>{const sr=+asr.value,f=+af.value,ny=sr/2,k=Math.round(f/sr),fr=f-k*sr,al=f>ny;
+$('#a-f-v').textContent=fmt(f)+' Hz';
+const {x,w,h}=fit(acv),N=32,T=N/sr,p=12,X=t=>p+t/T*(w-2*p),Y=v=>h/2-v*(h/2-p);
+x.strokeStyle=col('line');x.lineWidth=1;line(x,[[p,h/2],[w-p,h/2]]);
+x.strokeStyle=col('muted');x.globalAlpha=.55;const M=Math.max(600,Math.ceil(f*T*24));line(x,Array.from({length:M+1},(_,i)=>{const t=i/M*T;return [X(t),Y(Math.sin(TAU*f*t))]}));x.globalAlpha=1;
+x.strokeStyle=col(al?'acc':'sig');x.lineWidth=2.5;line(x,Array.from({length:601},(_,i)=>{const t=i/600*T;return [X(t),Y(Math.sin(TAU*fr*t))]}));
+x.fillStyle=col('ink');for(let i=0;i<N;i++){x.beginPath();x.arc(X(i/sr),Y(Math.sin(TAU*f*i/sr)),3.5,0,TAU);x.fill()}
+stats($('#a-stats'),[['Nyquist limit',fmt(ny)+' Hz'],['Real tone',fmt(f)+' Hz'],[al?'Recorded as (fake tone)':'Recorded as',fmt(Math.abs(fr))+' Hz',al]])};
+asr.addEventListener('change',alias);af.addEventListener('input',alias);reg(acv,alias);
+$('#a-play1').addEventListener('click',()=>play(tone(+af.value,48000),48000));
+$('#a-play2').addEventListener('click',()=>{const sr=+asr.value;play(tone(+af.value,sr),sr)});
+
+/* step 4: quantization */
+const qb=$('#q-bits'),qc=$('#quant');
+const qz=(v,b)=>{const L=2**(b-1);return (Math.min(L-1,Math.floor(v*L))+.5)/L};
+const quant=()=>{const b=+qb.value,{x,w,h}=fit(qc),p=12,top=h*.7,X=t=>p+t*(w-2*p),Y=v=>top/2-v*(top/2-p),s=t=>.9*Math.sin(TAU*t),M=400;
+$('#q-bits-v').textContent=`${b}-bit`;
+x.strokeStyle=col('sig');x.lineWidth=2;line(x,Array.from({length:M+1},(_,i)=>[X(i/M),Y(s(i/M))]));
+x.strokeStyle=col('acc');x.lineWidth=2;line(x,Array.from({length:M+1},(_,i)=>[X(i/M),Y(qz(s(i/M),b))]));
+const ey=top+(h-top)/2,step=1/2**(b-1);x.strokeStyle=col('line');x.lineWidth=1;line(x,[[p,ey],[w-p,ey]]);
+const mag=b<=6?1:2**(b-6);
+x.strokeStyle=col('muted');line(x,Array.from({length:M+1},(_,i)=>{const t=i/M,e=(qz(s(t),b)-s(t))*mag;return [X(t),ey-Math.max(-1,Math.min(1,e*2))*((h-top)/2-6)]}));
+x.fillStyle=col('muted');x.font='13px Inter,sans-serif';x.fillText(mag>1?`error ×${fmt(mag)}`:'error',p,top+14);
+stats($('#q-stats'),[['Possible values',fmt(2**b)],['Dynamic range','≈ '+fmt(6.02*b+1.76)+' dB'],['Step size',b>10?'1/'+fmt(2**(b-1)):fmt(step,3)]])};
+qb.addEventListener('input',quant);reg(qc,quant);
+const chord=b=>{const sr=24000,a=new Float32Array(sr*1.5);for(let i=0;i<a.length;i++){const t=i/sr,e=Math.exp(-t*1.6),v=e*.3*(Math.sin(TAU*220*t)+.7*Math.sin(TAU*277.2*t)+.6*Math.sin(TAU*329.6*t));a[i]=qz(v,b)}return fade(a,sr)};
+$('#q-play').addEventListener('click',()=>play(chord(+qb.value),24000));
+
+/* step 5: PCM bytes */
+const pv=$('#p-val'),pe=$('#p-end');
+const pcm=()=>{let v=Math.round(+pv.value||0);v=Math.max(-32768,Math.min(32767,v));const u=v&0xffff,hi=u>>8,lo=u&255,hx=n=>n.toString(16).toUpperCase().padStart(2,'0');
+const bs=pe.value==='le'?[[lo,'low',1],[hi,'high',0]]:[[hi,'high',0],[lo,'low',1]];
+$('#p-bytes').innerHTML=`<div class="byte">0x${hx(hi)}${hx(lo)}<small>value ${fmt(v)}</small></div><div class="byte" style="border:0;background:none">→</div>`+bs.map(([b,n,l],i)=>`<div class="byte${l?' lo':''}">${hx(b)}<small>byte ${i}: ${n}</small></div>`).join('');
+$('#p-note').textContent=(pe.value==='le'?'WAV stores the low byte first (little-endian). ':'Big-endian puts the high byte first, as in AIFF. ')+(v<0?'Negative values use two’s complement.':'')};
+pv.addEventListener('input',pcm);pe.addEventListener('change',pcm);pcm();
+
+/* step 5 + 7: data rate and WAV header */
+const dsr=$('#d-sr'),dbits=$('#d-bits'),dch=$('#d-ch'),dmin=$('#d-min');let sel=7;
+const F=[
+['riff',0,4,'"RIFF"','ChunkID','Marks a RIFF container. Every chunk starts with a 4-letter ID.'],
+['riff',4,4,'file size','ChunkSize','File size minus 8 bytes (everything after this field).'],
+['riff',8,4,'"WAVE"','Format','Says this RIFF file holds WAVE audio.'],
+['fmt',12,4,'"fmt "','Chunk ID','Start of the format chunk (note the trailing space).'],
+['fmt',16,4,'16','Chunk size','Size of the rest of this chunk: 16 for plain PCM.'],
+['fmt',20,2,'format','Audio format','1 = PCM, 3 = float, 6 = A-law, 7 = μ-law.'],
+['fmt',22,2,'channels','Channels','1 = mono, 2 = stereo.'],
+['fmt',24,4,'sample rate','Sample rate','Samples per second, per channel.'],
+['fmt',28,4,'byte rate','Byte rate','sample rate × channels × bytes per sample.'],
+['fmt',32,2,'block align','Block align','Bytes in one frame: channels × bytes per sample.'],
+['fmt',34,2,'bits/sample','Bits per sample','8, 16, 24 or 32.'],
+['data',36,4,'"data"','Chunk ID','Start of the data chunk.'],
+['data',40,4,'data size','Data size','How many bytes of samples follow. The samples start right after, at byte 44.']];
+const wav=()=>{const sr=+dsr.value,b=+dbits.value,ch=+dch.value,min=Math.max(0,+dmin.value||0),Bps=sr*b/8*ch,size=Math.round(Bps*min*60),big=size>4294967295-36;
+stats($('#d-stats'),[['Bitrate',fmt(sr*b*ch/1000,1)+' kbps'],['Per second',fmt(Bps/1000,1)+' KB'],['Per minute',fmt(Bps*60/1e6,1)+' MB'],[`For ${fmt(min,1)} min`,size>=1e9?fmt(size/1e9,2)+' GB':fmt(size/1e6,1)+' MB',big]]);
+const buf=new DataView(new ArrayBuffer(44)),str=(o,s)=>[...s].forEach((c,i)=>buf.setUint8(o+i,c.charCodeAt(0))),ds=Math.min(size,4294967295-36);
+str(0,'RIFF');buf.setUint32(4,36+ds,true);str(8,'WAVE');str(12,'fmt ');buf.setUint32(16,16,true);buf.setUint16(20,b===32?3:1,true);buf.setUint16(22,ch,true);buf.setUint32(24,sr,true);buf.setUint32(28,Bps,true);buf.setUint16(32,ch*b/8,true);buf.setUint16(34,b,true);str(36,'data');buf.setUint32(40,ds,true);
+const val=f=>f[3].startsWith('"')?f[3]:fmt(f[2]===4?buf.getUint32(f[1],true):buf.getUint16(f[1],true));
+$('#w-hdr').innerHTML=F.map((f,i)=>`<button class="fld ${f[0]}${i===sel?' sel':''}" data-i="${i}" aria-pressed="${i===sel}"><span class="hx">${Array.from({length:f[2]},(_,k)=>`<span>${buf.getUint8(f[1]+k).toString(16).toUpperCase().padStart(2,'0')}</span>`).join('')}</span><small>${f[3]}</small></button>`).join('');
+const f=F[sel];$('#w-info').innerHTML=`<h3>${f[4]} <span class="cap">· bytes ${f[1]}–${f[1]+f[2]-1}</span></h3><p style="margin:0">Value: <b>${val(f)}</b>${f[2]>1&&!f[3].startsWith('"')?' (bytes stored low first)':''}. ${f[5]}</p>`;
+$('#w-warn').textContent=big?'Your step 5 settings exceed this, so the size fields above are capped.':''};
+$('#w-hdr').addEventListener('click',e=>{const t=e.target.closest('.fld');if(t){sel=+t.dataset.i;wav();$('#w-hdr .sel')?.focus()}});
+[dsr,dbits,dch,dmin].forEach(el=>el.addEventListener('input',wav));wav();
+
+/* step 8: formats */
+const FM=[['WAV (PCM)','Lossless, uncompressed',384,384,'384 kbps (24 kHz / 16-bit mono)','Training data, editing, model I/O','Simple and universal; big files'],
+['FLAC','Lossless, compressed',190,270,'~50–70% of WAV','Archiving datasets','Bit-exact decode, smaller than WAV'],
+['MP3','Lossy',64,320,'64–320 kbps','Legacy distribution','Adds encoder delay / padding; avoid for training data'],
+['AAC / M4A','Lossy',64,256,'64–256 kbps','Apple, video, streaming','Better than MP3 at the same bitrate'],
+['Opus','Lossy, speech + music',6,510,'6–510 kbps (voice 16–32)','Real-time voice, WebRTC, streaming TTS','Low latency (2.5–60 ms frames), 48 kHz internally'],
+['Ogg Vorbis','Lossy',64,320,'64–320 kbps','Games, open-source apps','Older; Opus is usually better'],
+['G.711 μ-law / A-law','Companded PCM',64,64,'64 kbps (8 kHz × 8-bit)','Telephony, SIP, call centers','300–3400 Hz band; μ-law in N. America and Japan, A-law most elsewhere'],
+['AMR-NB / AMR-WB','Lossy speech codec',4.75,23.85,'4.75–12.2 / 6.6–23.85 kbps','Mobile networks','AMR-WB = “HD voice” (16 kHz)'],
+['Raw PCM','Uncompressed, no header',384,384,'Same as WAV','Streaming between services','Agree on rate / bits / channels up front']];
+const lg=v=>Math.log(v/4)/Math.log(1411/4)*100;
+$('#f-tab tbody').innerHTML=FM.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[4]}<div class="bar"><i style="left:${lg(r[2])}%;width:${Math.max(1.5,lg(r[3])-lg(r[2]))}%"></i></div></td><td>${r[5]}</td><td>${r[6]}</td></tr>`).join('');
+
+/* step 9: harmonics */
+const tf0=$('#t-f0'),tn=$('#t-n'),tv=$('#t-v');
+const FMT={a:[[730,90],[1090,110],[2440,170]],i:[[270,60],[2290,100],[3010,150]],u:[[300,60],[870,90],[2240,150]]};
+const env=(f,v)=>v==='none'?1:FMT[v].reduce((s,[c,bw],k)=>s+(k?.6:1)/(1+((f-c)/bw)**2),.03);
+const amps=()=>{const f0=+tf0.value,n=+tn.value,v=tv.value,a=[];for(let k=1;k<=n;k++){const f=k*f0;if(f>5000)break;a.push([f,env(f,v)/k])}const m=Math.max(...a.map(x=>x[1]));return a.map(([f,x])=>[f,x/m])};
+const tfd=()=>{const A=amps();$('#t-f0-v').textContent=tf0.value+' Hz';$('#t-n-v').textContent=tn.value;
+{const {x,w,h}=fit($('#tw')),T=.02,p=10,M=800,ys=Array.from({length:M+1},(_,i)=>A.reduce((s,[f,a])=>s+a*Math.sin(TAU*f*i/M*T),0)),m=Math.max(...ys.map(Math.abs))||1;
+x.strokeStyle=col('line');x.lineWidth=1;line(x,[[p,h/2],[w-p,h/2]]);
+x.strokeStyle=col('sig');x.lineWidth=2;line(x,ys.map((y,i)=>[p+i/M*(w-2*p),h/2-y/m*(h/2-p-4)]));
+x.fillStyle=col('muted');x.font='13px Inter,sans-serif';x.fillText('20 ms',w-p-40,h-8)}
+{const {x,w,h}=fit($('#tf')),p=10,b=22,X=f=>p+f/5000*(w-2*p);
+x.fillStyle=col('muted');x.font='13px Inter,sans-serif';for(let f=0;f<=5000;f+=1000)x.fillText(f?f/1000+'k':'0 Hz',X(f)-(f?8:0),h-6);
+if(tv.value!=='none'){let m=0;for(let f=0;f<=5000;f+=20)m=Math.max(m,env(f,tv.value));x.strokeStyle=col('acc');x.setLineDash([4,4]);x.lineWidth=1.5;line(x,Array.from({length:251},(_,i)=>[X(i*20),h-b-env(i*20,tv.value)/m*(h-b-18)]));x.setLineDash([]);
+FMT[tv.value].forEach(([f],k)=>{x.fillStyle=col('acc');x.fillText('F'+(k+1),X(f)-7,13)})}
+x.fillStyle=col('sig');A.forEach(([f,a])=>x.fillRect(X(f)-2,h-b-a*(h-b-18),4,a*(h-b-18)))}};
+[tf0,tn,tv].forEach(el=>el.addEventListener('input',tfd));reg($('#tw'),tfd);
+$('#t-play').addEventListener('click',()=>{const A=amps(),sr=24000,a=new Float32Array(sr*1.2);let m=0;for(let i=0;i<a.length;i++){const t=i/sr;a[i]=A.reduce((s,[f,g])=>s+g*Math.sin(TAU*f*t),0);m=Math.max(m,Math.abs(a[i]))}for(let i=0;i<a.length;i++)a[i]*=.3/m;play(fade(a,sr),sr)});
+
+/* step 11: STFT */
+const S=k=>$('#s-'+k);
+const PRE={tts:[22050,1024,1024,256,80,8000],asr:[16000,400,400,160,80,8000],v24:[24000,1024,1024,256,100,12000]};
+const stft=()=>{const sr=+S('sr').value||1,nf=+S('nfft').value||1,wl=Math.min(+S('win').value||1,nf),hp=+S('hop').value||1,nm=+S('mels').value||1,fx=+S('fmax').value||0;
+S('sr-o').textContent=`Captures up to ${fmt(sr/2)} Hz`;
+S('nfft-o').textContent=`${fmt(Math.floor(nf/2)+1)} bins, ~${fmt(sr/nf,1)} Hz each`;
+S('win-o').textContent=`${fmt(wl/sr*1000,1)} ms per slice${+S('win').value>nf?' (capped at n_fft)':''}`;
+S('hop-o').textContent=`${fmt(hp/sr*1000,1)} ms step → ~${fmt(sr/hp,1)} frames per second, ${fmt(Math.max(0,100-hp/wl*100))}% overlap`;
+S('mels-o').textContent=`${nm} numbers per frame`;
+S('fmax-o').textContent=fx>sr/2?`Above the ${fmt(sr/2)} Hz limit — lower it`:`Mel bands cover 0–${fmt(fx)} Hz`;
+const {x,w,h}=fit($('#frames')),p=12,span=wl+hp*7,X=s=>p+s/span*(w-2*p),base=h-30,cs=[col('sig'),col('acc')];
+for(let k=0;k<8;k++){const s0=k*hp;if(s0>span)break;x.strokeStyle=cs[k%2];x.lineWidth=2;const pts=[];for(let i=0;i<=60;i++){const s=s0+i/60*wl;if(s>span)break;pts.push([X(s),base-(.5-.5*Math.cos(TAU*i/60))*(base-12)])}line(x,pts)}
+x.strokeStyle=col('line');x.lineWidth=1;line(x,[[p,base],[w-p,base]]);
+x.fillStyle=col('ink');x.font='13px Inter,sans-serif';x.strokeStyle=col('muted');
+line(x,[[X(0),base+8],[X(wl),base+8]]);x.fillText(`one slice: ${fmt(wl/sr*1000,1)} ms`,X(0),base+24);
+line(x,[[X(0),base+4],[X(Math.min(hp,span)),base+4]]);x.fillStyle=col('acc');x.fillText(`hop: ${fmt(hp/sr*1000,1)} ms`,Math.min(X(wl)+10,w-110),base+24)};
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{PRE[b.dataset.p].forEach((v,i)=>S(['sr','nfft','win','hop','mels','fmax'][i]).value=v);stft()}));
+['sr','nfft','win','hop','mels','fmax'].forEach(k=>S(k).addEventListener('input',stft));reg($('#frames'),stft);
+
+/* step 10: spectrogram */
+const fft=(re,im)=>{const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+for(let len=2;len<=n;len<<=1){const a=-TAU/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const u=i+j,v=u+len/2,tr=re[v]*cr-im[v]*ci,ti=re[v]*ci+im[v]*cr;re[v]=re[u]-tr;im[v]=im[u]-ti;re[u]+=tr;im[u]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}};
+const hz2mel=f=>2595*Math.log10(1+f/700),mel2hz=m=>700*(10**(m/2595)-1);
+const melBank=(n,nfft,sr,fmax)=>{const bins=nfft/2+1,mx=hz2mel(fmax),pts=Array.from({length:n+2},(_,i)=>mel2hz(i/(n+1)*mx));
+return Array.from({length:n},(_,m)=>{const wv=new Float32Array(bins);for(let k=0;k<bins;k++){const f=k*sr/nfft,l=pts[m],c=pts[m+1],r=pts[m+2];wv[k]=f>l&&f<c?(f-l)/(c-l):f>=c&&f<r?(r-f)/(r-c):0}return wv})};
+const SR=16000,NF=512,HOP=128;
+const synth=()=>{const a=new Float32Array(SR*1.6);let ph=0,seed=7,prev=0;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647*2-1};
+const seg=[[.05,.55,'a',120,165],[.75,1.0,'s'],[1.05,1.5,'i',175,115]];
+for(let i=0;i<a.length;i++){const t=i/SR;let v=0;for(const s of seg){if(t<s[0]||t>s[1])continue;const u=(t-s[0])/(s[1]-s[0]),e=Math.min(1,u*12,(1-u)*12);
+if(s[2]==='s'){const r=rnd();v+=e*.05*(r-prev);prev=r}else{const f0=s[3]+(s[4]-s[3])*u;ph+=TAU*f0/SR;let x=0;for(let k=1;k*f0<7800;k++)x+=env(k*f0,s[2])/k*Math.sin(k*ph);v+=e*.12*x}}a[i]=v}
+const m=Math.max(...a.map(Math.abs));for(let i=0;i<a.length;i++)a[i]*=.8/m;return a};
+let audio=synth(),synthetic=true,melMode=false,specCache=null;
+const compute=()=>{const fr=Math.max(1,Math.floor((audio.length-NF)/HOP)+1),bins=NF/2+1,P=[],win=Float32Array.from({length:NF},(_,i)=>.5-.5*Math.cos(TAU*i/NF));
+for(let f=0;f<fr;f++){const re=new Float32Array(NF),im=new Float32Array(NF);for(let i=0;i<NF;i++)re[i]=(audio[f*HOP+i]||0)*win[i];fft(re,im);const p=new Float32Array(bins);for(let k=0;k<bins;k++)p[k]=re[k]*re[k]+im[k]*im[k];P.push(p)}
+const bank=melBank(80,NF,SR,SR/2);specCache={P,bank,img:{},M:P.map(p=>Float32Array.from(bank,w=>w.reduce((s,x,k)=>s+x*p[k],0)))}};
+const CM=[[0,0,4],[59,15,112],[140,41,129],[222,73,104],[254,159,109],[252,253,191]];
+const cmap=v=>{v=Math.max(0,Math.min(1,v))*(CM.length-1);const i=Math.min(CM.length-2,Math.floor(v)),t=v-i;return CM[i].map((c,j)=>c+(CM[i+1][j]-c)*t)};
+const spec=()=>{if(!specCache)compute();const D=melMode?specCache.M:specCache.P,nb=D[0].length,fr=D.length;
+let mx=-Infinity;const dB=D.map(r=>Float32Array.from(r,v=>{const d=10*Math.log10(v+1e-10);if(d>mx)mx=d;return d}));
+const off=document.createElement('canvas');off.width=fr;off.height=nb;const ox=off.getContext('2d'),img=ox.createImageData(fr,nb);
+for(let f=0;f<fr;f++)for(let k=0;k<nb;k++){const [r,g,b]=cmap((dB[f][k]-mx+75)/75),o=((nb-1-k)*fr+f)*4;img.data[o]=r;img.data[o+1]=g;img.data[o+2]=b;img.data[o+3]=255}
+ox.putImageData(img,0,0);
+const {x,w,h}=fit($('#spec')),L=42;x.fillStyle='#000';x.fillRect(0,0,w,h);x.imageSmoothingEnabled=true;x.drawImage(off,L,0,w-L,h-18);
+x.fillStyle='#d8d8d8';x.font='13px Inter,sans-serif';
+[0,1000,2000,4000,8000].forEach(f=>{const r=melMode?hz2mel(f)/hz2mel(SR/2):f/(SR/2),y=(h-18)*(1-r);x.fillText(f?f/1000+'k':'0',6,Math.min(h-20,Math.max(12,y+4)))});
+const dur=audio.length/SR;for(let s=0;s<=dur;s+=dur>4?1:.5)x.fillText(s+'s',L+s/dur*(w-L)-(s?10:0),h-3);
+if(synthetic){x.font='600 13px Inter,sans-serif';[[.3,'vowel /a/'],[.65,'silence'],[.875,'“s”'],[1.27,'vowel /i/']].forEach(([t,s])=>{const tw=x.measureText(s).width,tx=L+t/dur*(w-L)-tw/2;x.fillStyle='rgba(0,0,0,.65)';x.fillRect(tx-4,4,tw+8,20);x.fillStyle='#fff';x.fillText(s,tx,19)})}};
+reg($('#spec'),spec);
+const setMode=m=>{melMode=m;$('#sp-lin').classList.toggle('on',!m);$('#sp-mel').classList.toggle('on',m);spec()};
+$('#sp-lin').addEventListener('click',()=>setMode(false));$('#sp-mel').addEventListener('click',()=>setMode(true));
+$('#sp-play').addEventListener('click',()=>play(audio,SR));
+const load=async file=>{if(!file)return;$('#sp-src').textContent='Decoding…';try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+const buf=await ac.decodeAudioData(await file.arrayBuffer()),secs=Math.min(10,buf.duration),off=new OfflineAudioContext(1,Math.ceil(secs*SR),SR),s=off.createBufferSource();s.buffer=buf;s.connect(off.destination);s.start();
+const r=await off.startRendering();audio=r.getChannelData(0).slice();synthetic=false;specCache=null;spec();lmDraw();$('#sp-src').textContent=file.name+` · ${fmt(secs,1)} s`}catch(e){$('#sp-src').textContent='Could not decode that file.'}};
+$('#sp-file').addEventListener('change',e=>load(e.target.files[0]));
+const dz=$('#sp-drop');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});dz.addEventListener('dragleave',()=>dz.classList.remove('over'));dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');load(e.dataTransfer.files[0])});
+
+/* step 13: log-mel explorer */
+const ST=[['Power',0,0],['Power in dB',0,1],['Mel power',1,0],['Log-mel',1,1]];let stg=0;
+const lmT=$('#lm-t'),lmB=$('#lm-b');
+const matImg=(k)=>{if(specCache.img[k])return specCache.img[k];const [,isM,db]=ST[k],D=isM?specCache.M:specCache.P,fr=D.length,nb=D[0].length;
+let mx=0;D.forEach(r=>r.forEach(v=>{if(v>mx)mx=v}));const mdb=10*Math.log10(mx+1e-10);
+const all=[];for(let f=0;f<fr;f+=3)for(let j=0;j<nb;j+=2)all.push(D[f][j]);all.sort((a,b)=>a-b);const med=all[all.length>>1]||1e-10;
+const off=document.createElement('canvas');off.width=fr;off.height=nb;const ox=off.getContext('2d'),img=ox.createImageData(fr,nb);
+for(let f=0;f<fr;f++)for(let j=0;j<nb;j++){const v=D[f][j],n=db?(10*Math.log10(v+1e-10)-mdb+80)/80:v/mx,[r,g,b]=cmap(n),o=((nb-1-j)*fr+f)*4;img.data[o]=r;img.data[o+1]=g;img.data[o+2]=b;img.data[o+3]=255}
+ox.putImageData(img,0,0);return specCache.img[k]={off,mx,mdb,med}};
+const lmDraw=()=>{if(!specCache)compute();const [nm,isM,db]=ST[stg],D=isM?specCache.M:specCache.P,fr=D.length,nb=D[0].length,I=matImg(stg),t=Math.round(+lmT.value/1000*(fr-1)),bk=+lmB.value;
+$('#lm-t-v').textContent=fmt(t*HOP/SR,2)+' s';$('#lm-b-v').textContent=bk+' of 80';
+{const {x,w,h}=fit($('#lm')),L=42,H=h-18;x.fillStyle='#000';x.fillRect(0,0,w,h);x.imageSmoothingEnabled=true;x.drawImage(I.off,L,0,w-L,H);
+x.fillStyle='#d8d8d8';x.font='13px Inter,sans-serif';[0,1000,2000,4000,8000].forEach(f=>{const r=isM?hz2mel(f)/hz2mel(SR/2):f/(SR/2);x.fillText(f?f/1000+'k':'0',6,Math.min(H-2,Math.max(12,H*(1-r)+4)))});
+const dur=audio.length/SR;for(let s=0;s<=dur;s+=dur>4?1:.5)x.fillText(s+'s',L+s/dur*(w-L)-(s?10:0),h-3);
+const mxp=L+(t+.5)/fr*(w-L);x.strokeStyle='#ff6f59';x.lineWidth=2;line(x,[[mxp,0],[mxp,H]]);
+if(isM){const pts=Array.from({length:82},(_,i)=>mel2hz(i/81*hz2mel(SR/2))),yb=H*(1-(bk-.5)/80);x.strokeStyle='rgba(255,255,255,.8)';x.lineWidth=1;line(x,[[L,yb],[L+8,yb]])}
+x.font='600 13px Inter,sans-serif';const lab=`${nm} · ${nb} rows × ${fr} frames`,tw=x.measureText(lab).width;x.fillStyle='rgba(0,0,0,.65)';x.fillRect(w-tw-16,4,tw+12,20);x.fillStyle='#fff';x.fillText(lab,w-tw-10,19)}
+const ratio=I.mx/I.med;
+stats($('#lm-stats'),[['Shape',`${nb} × ${fr}`],['Numbers',fmt(nb*fr)],['Strongest ÷ median',ratio>=1e6?fmt(ratio/1e6,1)+' million ×':fmt(ratio)+' ×',!db],['Brightness scale',db?'log: 80 dB range':'linear',!db]]);
+{const col=D[t],{x,w,h}=fit($('#lm-col')),p=10,B=20,bw=(w-2*p)/nb;
+const val=v=>db?Math.max(0,(10*Math.log10(v+1e-10)-I.mdb+80)/80):v/I.mx;
+for(let j=0;j<nb;j++){const v=val(col[j]);x.fillStyle=isM&&j===bk-1?col_('acc'):col_('sig');x.fillRect(p+j*bw,h-B-v*(h-B-8),Math.max(1,bw-(bw>3?1:0)),v*(h-B-8))}
+x.fillStyle=col_('muted');x.font='13px Inter,sans-serif';x.fillText(isM?'band 1':'0 Hz',p,h-4);const r=isM?'band 80':'8 kHz';x.fillText(r,w-p-x.measureText(r).width,h-4);
+$('#lm-col-c').textContent=isM?`${nb} mel bands at ${fmt(t*HOP/SR,2)} s, ${db?'after the log (dB)':'linear energy'}. Coral: band ${bk}.`:`${nb} FFT bins at ${fmt(t*HOP/SR,2)} s, ${db?'in dB':'linear energy: a few spikes dwarf everything else'}.`}
+{const P=specCache.P[t],wv=specCache.bank[bk-1],{x,w,h}=fit($('#lm-band')),p=10,B=20,nbn=P.length,X=j=>p+j/(nbn-1)*(w-2*p);
+let pm=0;P.forEach(v=>{if(v>pm)pm=v});const pdb=10*Math.log10(pm+1e-10);
+x.fillStyle=col_('line');for(let j=0;j<nbn;j++){const v=Math.max(0,(10*Math.log10(P[j]+1e-10)-pdb+80)/80);x.fillRect(X(j)-1,h-B-v*(h-B-8),2,v*(h-B-8))}
+let lo=-1,hi=-1,sum=0,cnt=0;for(let j=0;j<nbn;j++)if(wv[j]>0){if(lo<0)lo=j;hi=j;cnt++;sum+=wv[j]*P[j]}
+if(lo>=0){const a=Math.max(0,lo-1),b=Math.min(nbn-1,hi+1);x.fillStyle=col_('acc');x.globalAlpha=.18;x.beginPath();x.moveTo(X(a),h-B);for(let j=a;j<=b;j++)x.lineTo(X(j),h-B-wv[j]*(h-B-8));x.lineTo(X(b),h-B);x.fill();x.globalAlpha=1;
+x.strokeStyle=col_('acc');x.lineWidth=2;line(x,Array.from({length:b-a+1},(_,i)=>[X(a+i),h-B-wv[a+i]*(h-B-8)]));
+x.fillStyle=col_('sig');for(let j=lo;j<=hi;j++){const v=Math.max(0,(10*Math.log10(P[j]+1e-10)-pdb+80)/80);x.fillRect(X(j)-1,h-B-v*(h-B-8),2,v*(h-B-8))}}
+x.fillStyle=col_('muted');x.font='13px Inter,sans-serif';x.fillText('0 Hz',p,h-4);x.fillText('8 kHz',w-p-36,h-4);
+const f0=lo*SR/NF,f1=hi*SR/NF;
+$('#lm-band-c').textContent=lo<0?'This band covers no FFT bins at this resolution.':`Band ${bk} spans ${fmt(f0)}–${fmt(f1)} Hz and covers ${cnt} FFT bin${cnt>1?'s':''} (green). Weighted sum = ${sum.toExponential(2)} → log-mel ${fmt(10*Math.log10(sum+1e-10),1)} dB.`}};
+const col_=col;
+$('#lm-st').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stg=+b.dataset.st;$('#lm-st').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));lmDraw()});
+[lmT,lmB].forEach(el=>el.addEventListener('input',lmDraw));reg($('#lm'),lmDraw);
+
+/* step 12: mel */
+const mn=$('#m-n'),mh=$('#m-hz');
+const mel=()=>{const n=+mn.value,hz=+mh.value;$('#m-n-v').textContent=n;$('#m-hz-v').textContent=fmt(hz)+' Hz';
+const {x,w,h}=fit($('#melc')),p=12,b=22,X=f=>p+f/8000*(w-2*p),mx=hz2mel(8000),pts=Array.from({length:n+2},(_,i)=>mel2hz(i/(n+1)*mx));
+let hit=-1;for(let m=0;m<n;m++){if(hz>=pts[m]&&hz<=pts[m+2]&&(hit<0||Math.abs(hz-pts[m+1])<Math.abs(hz-pts[hit+1])))hit=m}
+const sc=col('sig'),ac2=col('acc');
+for(let m=0;m<n;m++){if(m===hit)continue;x.strokeStyle=sc;x.lineWidth=1.2;x.globalAlpha=.6;line(x,[[X(pts[m]),h-b],[X(pts[m+1]),14],[X(pts[m+2]),h-b]])}x.globalAlpha=1;
+if(hit>=0){x.fillStyle=ac2;x.globalAlpha=.2;x.beginPath();x.moveTo(X(pts[hit]),h-b);x.lineTo(X(pts[hit+1]),14);x.lineTo(X(pts[hit+2]),h-b);x.fill();x.globalAlpha=1;x.strokeStyle=ac2;x.lineWidth=3;line(x,[[X(pts[hit]),h-b],[X(pts[hit+1]),14],[X(pts[hit+2]),h-b]])}
+x.strokeStyle=col('ink');x.setLineDash([3,3]);x.lineWidth=1;line(x,[[X(hz),8],[X(hz),h-b]]);x.setLineDash([]);
+x.fillStyle=col('muted');x.font='13px Inter,sans-serif';for(let f=0;f<=8000;f+=2000)x.fillText(f?f/1000+'k':'0 Hz',X(f)-(f?8:0),h-6);
+stats($('#m-stats'),[['In mel',fmt(hz2mel(hz))+' mel'],['Falls in band',hit>=0?`${hit+1} of ${n}`:'–'],['That band is',fmt(hit>=0?pts[hit+2]-pts[hit]:0)+' Hz wide',true]])};
+[mn,mh].forEach(el=>el.addEventListener('input',mel));reg($('#melc'),mel);
+
+/* step 6: levels */
+const lg_=$('#l-g'),LSR=16000;
+const base=(()=>{const a=new Float32Array(LSR*1.4);let ph=0,seed=3;const sy=[[.05,.32,140],[.4,.62,170],[.7,1.0,150],[1.08,1.32,125]];
+for(let i=0;i<a.length;i++){const t=i/LSR;let v=0;for(const [s,e,f0] of sy){if(t<s||t>e)continue;const u=(t-s)/(e-s),en=Math.sin(Math.PI*u)**1.5;ph+=TAU*f0*(1+.1*u)/LSR;let x=0;for(let k=1;k<30;k++)x+=env(k*f0,'a')/k*Math.sin(k*ph);v+=en*x}seed=(seed*16807)%2147483647;a[i]=v+.004*(seed/2147483647*2-1)}
+const m=Math.max(...a.map(Math.abs));for(let i=0;i<a.length;i++)a[i]*=10**(-6/20)/m;return a})();
+const gained=()=>{const g=10**(+lg_.value/20);return Float32Array.from(base,v=>Math.max(-1,Math.min(1,v*g)))};
+const levels=()=>{const g=10**(+lg_.value/20),a=gained();$('#l-g-v').textContent=(+lg_.value>0?'+':'')+lg_.value+' dB';
+let pk=0,ss=0,cl=0;for(let i=0;i<base.length;i++){const r=Math.abs(base[i]*g);if(r>=1)cl++;pk=Math.max(pk,Math.min(1,r));ss+=a[i]*a[i]}
+const pdb=20*Math.log10(pk||1e-9),rdb=10*Math.log10(ss/a.length||1e-12),cp=cl/a.length*100,pos=d=>Math.max(0,Math.min(100,(d+60)/60*100));
+$('#l-pk').style.width=pos(pdb)+'%';$('#l-pk').style.background=pdb>=-0.01?'var(--acc)':'var(--sig)';$('#l-pk-v').textContent=fmt(pdb,1)+' dBFS';
+$('#l-rms').style.width=pos(rdb)+'%';$('#l-rms-v').textContent=fmt(rdb,1)+' dBFS';
+$('#l-cl').style.width=Math.min(100,cp*4)+'%';$('#l-cl-v').textContent=fmt(cp,1)+'%';
+const {x,w,h}=fit($('#lv')),p=18,Y=v=>h/2-v*(h/2-p),per=a.length/w,sc=col('sig'),ac2=col('acc');
+x.strokeStyle=col('muted');x.setLineDash([4,4]);x.lineWidth=1;[1,-1].forEach(v=>line(x,[[0,Y(v)],[w,Y(v)]]));x.setLineDash([]);
+x.fillStyle=col('muted');x.font='13px Inter,sans-serif';x.fillText('0 dBFS ceiling',w-100,Y(1)-4);
+for(let px=0;px<w;px++){let lo=1,hi=-1,c2=false;for(let i=Math.floor(px*per);i<Math.floor((px+1)*per);i++){const v=a[i];if(v<lo)lo=v;if(v>hi)hi=v;if(Math.abs(base[i]*g)>=1)c2=true}if(hi<lo)continue;x.fillStyle=c2?ac2:sc;x.fillRect(px,Y(hi),1,Math.max(1,Y(lo)-Y(hi)))}
+if(cl){x.fillStyle=ac2;x.font='600 13px Inter,sans-serif';x.fillText('flat tops = clipping',8,Y(1)-4)}};
+lg_.addEventListener('input',levels);reg($('#lv'),levels);
+$('#l-play').addEventListener('click',()=>{const a=gained();for(let i=0;i<a.length;i++)a[i]*=.7;play(fade(a,LSR),LSR)});
+
+/* step 13: processing */
+$('#proc').innerHTML=[['Make it consistent','Resampling','Change the sample rate (48k → 24k). Good resamplers low-pass first to avoid aliasing (step 3).'],
+['Make it consistent','Downmix','Stereo → mono by averaging the channels; speech models almost always want mono.'],
+['Make it consistent','Bit-depth conversion','float32 ↔ int16. Add dither when reducing bits to hide quantization distortion (step 4).'],
+['Make it consistent','Normalization','Scale to a target peak (e.g. −1 dBFS) or loudness (e.g. −23 LUFS) so all clips match (step 6).'],
+['Make it clean','Silence trimming / VAD','Voice Activity Detection finds where speech is (Silero VAD, WebRTC VAD), so you can cut the rest.'],
+['Make it clean','High-pass filter','Remove rumble and hum below ~60–80 Hz.'],
+['Make it clean','Denoise / dereverb','Remove background noise and room echo (DeepFilterNet, Demucs, RNNoise).'],
+['Make it smooth','Fades and crossfades','Short fades avoid clicks when cutting or joining audio chunks.'],
+['Before analysis','Pre-emphasis','Boost high frequencies before analysis; a classic speech-processing step.']].map(([g,t,d])=>`<div><em>${g}</em><h3>${t}</h3><p>${d}</p></div>`).join('');
+
+/* copy */
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const el=$('#'+b.dataset.copy);try{await navigator.clipboard.writeText(el.textContent);b.textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected — press Ctrl+C'}setTimeout(()=>b.textContent='Copy',2000)}));
+}
+</script>
+</body>
+</html>

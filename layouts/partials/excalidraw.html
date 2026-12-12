@@ -1,0 +1,24 @@
+{{/*
+  Renders a raw Excalidraw scene (.excalidraw JSON) as an SVG in the browser.
+
+  Params (dict):
+    src      (required) URL of the scene JSON
+    title    (optional) accessible label
+    download (optional) filename for a "download .excalidraw" link
+
+  The SVG is re-exported when the site switches between light and dark mode.
+  The renderer (assets/js/excalidraw-notes.js) loads Excalidraw from jsDelivr, only on pages with a drawing.
+*/}}
+<figure class="not-prose excalidraw my-6 w-full" data-excalidraw-src="{{ .src }}" role="img" aria-label="{{ .title | default "Excalidraw drawing" }}">
+  <div class="excalidraw__canvas flex justify-center overflow-x-auto">
+    <p class="excalidraw__status text-sm text-neutral-500 dark:text-neutral-400">Loading drawing…</p>
+  </div>
+  {{ with .download }}
+    <figcaption class="mt-2 text-right text-xs text-neutral-500 dark:text-neutral-400 print:hidden">
+      <a href="{{ $.src }}" download="{{ . }}" class="hover:text-primary-600 dark:hover:text-primary-400">Download .excalidraw</a>
+    </figcaption>
+  {{ end }}
+</figure>
+{{ with resources.Get "js/excalidraw-notes.js" | fingerprint }}
+  <script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
+{{ end }}

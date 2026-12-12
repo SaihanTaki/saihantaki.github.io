@@ -1,0 +1,12 @@
+{{/* Layout for raw .excalidraw notes (created by content/en/notes/_content.gotmpl). */}}
+{{ define "main" }}
+  <article>
+    {{ partial "notes/header.html" . }}
+    {{ with .Parent.Resources.Get .Params.noteSource }}
+      {{ partial "excalidraw.html" (dict "src" .RelPermalink "title" $.Title "download" $.Params.noteSource) }}
+    {{ end }}
+    <footer class="pt-8 max-w-prose print:hidden">
+      {{ partial "article-pagination.html" . }}
+    </footer>
+  </article>
+{{ end }}

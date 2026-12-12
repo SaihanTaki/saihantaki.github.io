@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Softmax temperature, by hand</title>
+<meta name="description" content="Drag the temperature and watch the next-token distribution sharpen or flatten.">
+<meta name="keywords" content="llm, sampling">
+<style>
+  :root {
+    --bg: transparent; --fg: #1f2328; --muted: #6b7280; --rule: #d4d4d8;
+    --bar: #3b82f6; --bar-top: #f97316;
+    font-family: Inter, system-ui, sans-serif;
+  }
+  :root.dark { --fg: #e5e7eb; --muted: #9ca3af; --rule: #3f3f46; --bar: #60a5fa; --bar-top: #fb923c; }
+  body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.6; }
+  p { max-width: 68ch; }
+  code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .9em; }
+  .controls { display: flex; align-items: center; gap: 1rem; margin: 1.5rem 0; flex-wrap: wrap; }
+  input[type=range] { flex: 1; min-width: 200px; accent-color: var(--bar-top); }
+  .t { font: 600 1.25rem "JetBrains Mono", monospace; min-width: 4ch; }
+  .chart { display: grid; gap: .5rem; }
+  .row { display: grid; grid-template-columns: 6rem 1fr 4.5rem; align-items: center; gap: .75rem; }
+  .row .label { font-family: "JetBrains Mono", monospace; text-align: right; }
+  .row .track { height: 1.5rem; border-bottom: 1px solid var(--rule); }
+  .row .fill { height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; transition: width .15s ease-out; }
+  .row:first-child .fill { background: var(--bar-top); }
+  .row .p { font-family: "JetBrains Mono", monospace; color: var(--muted); font-size: .9rem; }
+  .note { color: var(--muted); font-size: .9rem; }
+  @media (prefers-reduced-motion: reduce) { .row .fill { transition: none; } }
+</style>
+</head>
+<body>
+  <p>
+    A model's last layer gives one score (a <em>logit</em>) per token. Softmax turns those into
+    probabilities, after dividing every logit by a temperature <code>T</code>:
+    <code>p<sub>i</sub> = exp(z<sub>i</sub>/T) / Σ exp(z<sub>j</sub>/T)</code>.
+  </p>
+  <p>
+    Context: <em>"The cat sat on the …"</em>. Drag <code>T</code> below. Low values push almost all
+    the probability onto the top token. High values flatten the distribution toward uniform.
+  </p>
+
+  <div class="controls">
+    <label for="temp">Temperature</label>
+    <input id="temp" type="range" min="0.1" max="3" step="0.05" value="1">
+    <span class="t" id="tval">1.00</span>
+  </div>
+
+  <div class="chart" id="chart" aria-live="polite"></div>
+
+  <p class="note">
+    At <code>T → 0</code> this becomes greedy decoding. At <code>T = 1</code> you sample the model's raw
+    distribution. Anything above that is the model "taking more risks".
+  </p>
+
+<script>
+  // Follow the site's light/dark mode when embedded in it (same origin).
+  try {
+    const host = window.parent !== window && window.parent.document.documentElement;
+    if (host) {
+      const sync = () => document.documentElement.classList.toggle("dark", host.classList.contains("dark"));
+      sync();
+      new MutationObserver(sync).observe(host, { attributes: true, attributeFilter: ["class"] });
+    }
+  } catch (_) { /* opened standalone or cross-origin */ }
+
+  const tokens = [["mat", 4.1], ["floor", 3.2], ["couch", 2.7], ["roof", 1.6], ["keyboard", 1.1], ["moon", -0.4]];
+  const chart = document.getElementById("chart");
+  const slider = document.getElementById("temp");
+  const out = document.getElementById("tval");
+
+  const rows = tokens.map(([tok]) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = `<span class="label">${tok}</span><div class="track"><div class="fill"></div></div><span class="p"></span>`;
+    chart.append(row);
+    return { fill: row.querySelector(".fill"), p: row.querySelector(".p") };
+  });
+
+  function update() {
+    const T = parseFloat(slider.value);
+    out.textContent = T.toFixed(2);
+    const exps = tokens.map(([, z]) => Math.exp(z / T));
+    const sum = exps.reduce((a, b) => a + b, 0);
+    exps.forEach((e, i) => {
+      const p = e / sum;
+      rows[i].fill.style.width = (p * 100).toFixed(1) + "%";
+      rows[i].p.textContent = (p * 100).toFixed(1) + "%";
+    });
+  }
+  slider.addEventListener("input", update);
+  update();
+</script>
+</body>
+</html>

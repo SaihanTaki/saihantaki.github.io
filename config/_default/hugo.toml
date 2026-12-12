@@ -5,6 +5,7 @@
 theme = "blowfish"
 # baseURL = "https://your_domain.com/"
 defaultContentLanguage = "en"
+timeZone = "Asia/Dhaka"
 
 enableRobotsTXT = true
 [pagination]
